@@ -1,0 +1,185 @@
+import "server-only";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import type { CartItemInput } from "@/lib/validations";
+
+type Db = PrismaClient | Prisma.TransactionClient;
+const D = Prisma.Decimal;
+
+export interface QuoteLine {
+  index: number;
+  menuId: number;
+  menuName: string;
+  imageUrl: string | null;
+  variantId: number | null;
+  variantName: string | null;
+  addons: { id: number; name: string; price: Prisma.Decimal }[];
+  unitPrice: Prisma.Decimal;
+  addonsTotal: Prisma.Decimal;
+  quantity: number;
+  lineTotal: Prisma.Decimal;
+  notes: string | null;
+}
+
+export interface QuoteIssue {
+  index: number;
+  message: string;
+}
+
+export interface Quote {
+  table: { id: number; name: string; number: string };
+  lines: QuoteLine[];
+  issues: QuoteIssue[];
+  subtotal: Prisma.Decimal;
+  taxPercent: Prisma.Decimal;
+  taxAmount: Prisma.Decimal;
+  serviceChargePercent: Prisma.Decimal;
+  serviceChargeAmount: Prisma.Decimal;
+  total: Prisma.Decimal;
+}
+
+export class TableNotFoundError extends Error {}
+
+const roundRupiah = (v: Prisma.Decimal) => v.toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP);
+
+/**
+ * Menghitung ulang seluruh harga di server berdasarkan data database.
+ * Harga dari browser TIDAK pernah dipakai — client hanya mengirim ID & jumlah.
+ *
+ * Rumus:
+ *   subtotal       = Σ (harga menu + penyesuaian varian + Σ add-on) × qty
+ *   service charge = subtotal × service%
+ *   pajak          = (subtotal + service charge) × pajak%
+ *   total          = subtotal + service charge + pajak
+ */
+export async function buildQuote(
+  db: Db,
+  input: { tableToken: string; items: CartItemInput[] },
+  settings: { taxPercent: Prisma.Decimal; serviceChargePercent: Prisma.Decimal },
+): Promise<Quote> {
+  const table = await db.restaurantTable.findFirst({
+    where: { token: input.tableToken, isActive: true, deletedAt: null },
+    select: { id: true, name: true, number: true },
+  });
+  if (!table) throw new TableNotFoundError("Meja tidak ditemukan atau sedang tidak aktif.");
+
+  const menuIds = [...new Set(input.items.map((i) => i.menuId))];
+  const menus = await db.menu.findMany({
+    where: { id: { in: menuIds }, deletedAt: null },
+    include: {
+      category: { select: { isActive: true, deletedAt: true } },
+      variants: { where: { deletedAt: null } },
+      addons: { where: { deletedAt: null } },
+    },
+  });
+  const menuMap = new Map(menus.map((m) => [m.id, m]));
+
+  const lines: QuoteLine[] = [];
+  const issues: QuoteIssue[] = [];
+
+  input.items.forEach((item, index) => {
+    const menu = menuMap.get(item.menuId);
+    if (!menu || !menu.isActive || !menu.category.isActive || menu.category.deletedAt) {
+      issues.push({ index, message: "Menu ini sudah tidak tersedia." });
+      return;
+    }
+    if (!menu.isAvailable) {
+      issues.push({ index, message: `${menu.name} sedang habis.` });
+      return;
+    }
+
+    let variant: (typeof menu.variants)[number] | null = null;
+    if (menu.variants.length > 0) {
+      variant = menu.variants.find((v) => v.id === item.variantId) ?? null;
+      if (!variant) {
+        issues.push({ index, message: `Pilih varian untuk ${menu.name}.` });
+        return;
+      }
+      if (!variant.isAvailable) {
+        issues.push({ index, message: `Varian ${variant.name} untuk ${menu.name} sedang habis.` });
+        return;
+      }
+    } else if (item.variantId) {
+      issues.push({ index, message: `Varian untuk ${menu.name} tidak valid.` });
+      return;
+    }
+
+    const addonIds = [...new Set(item.addonIds ?? [])];
+    const addons: QuoteLine["addons"] = [];
+    for (const id of addonIds) {
+      const addon = menu.addons.find((a) => a.id === id);
+      if (!addon) {
+        issues.push({ index, message: `Add-on untuk ${menu.name} tidak valid.` });
+        return;
+      }
+      if (!addon.isAvailable) {
+        issues.push({ index, message: `Add-on ${addon.name} sedang habis.` });
+        return;
+      }
+      addons.push({ id: addon.id, name: addon.name, price: addon.price });
+    }
+
+    const unitPrice = new D(menu.price).plus(variant ? variant.priceAdjustment : 0);
+    if (unitPrice.lessThan(0)) {
+      issues.push({ index, message: `Harga ${menu.name} tidak valid.` });
+      return;
+    }
+    const addonsTotal = addons.reduce((sum, a) => sum.plus(a.price), new D(0));
+    const lineTotal = unitPrice.plus(addonsTotal).times(item.quantity);
+
+    lines.push({
+      index,
+      menuId: menu.id,
+      menuName: menu.name,
+      imageUrl: menu.imageUrl,
+      variantId: variant?.id ?? null,
+      variantName: variant?.name ?? null,
+      addons,
+      unitPrice,
+      addonsTotal,
+      quantity: item.quantity,
+      lineTotal,
+      notes: item.notes?.trim() || null,
+    });
+  });
+
+  const subtotal = lines.reduce((s, l) => s.plus(l.lineTotal), new D(0));
+  const serviceChargePercent = new D(settings.serviceChargePercent);
+  const taxPercent = new D(settings.taxPercent);
+  const serviceChargeAmount = roundRupiah(subtotal.times(serviceChargePercent).dividedBy(100));
+  const taxAmount = roundRupiah(subtotal.plus(serviceChargeAmount).times(taxPercent).dividedBy(100));
+  const total = subtotal.plus(serviceChargeAmount).plus(taxAmount);
+
+  return {
+    table,
+    lines,
+    issues,
+    subtotal,
+    taxPercent,
+    taxAmount,
+    serviceChargePercent,
+    serviceChargeAmount,
+    total,
+  };
+}
+
+/** Serialisasi quote agar aman dikirim sebagai JSON (Decimal → number). */
+export function serializeQuote(q: Quote) {
+  return {
+    table: q.table,
+    issues: q.issues,
+    lines: q.lines.map((l) => ({
+      ...l,
+      addons: l.addons.map((a) => ({ ...a, price: a.price.toNumber() })),
+      unitPrice: l.unitPrice.toNumber(),
+      addonsTotal: l.addonsTotal.toNumber(),
+      lineTotal: l.lineTotal.toNumber(),
+    })),
+    subtotal: q.subtotal.toNumber(),
+    taxPercent: q.taxPercent.toNumber(),
+    taxAmount: q.taxAmount.toNumber(),
+    serviceChargePercent: q.serviceChargePercent.toNumber(),
+    serviceChargeAmount: q.serviceChargeAmount.toNumber(),
+    total: q.total.toNumber(),
+  };
+}
+export type SerializedQuote = ReturnType<typeof serializeQuote>;

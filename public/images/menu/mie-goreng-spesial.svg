@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <rect width="800" height="600" fill="#F7EDE6"/>
+  <circle cx="400" cy="300" r="250" fill="#FFFFFF" opacity="0.38"/>
+  
+      <circle cx="400" cy="300" r="190" fill="#FFFFFF" stroke="#E6DCD4" stroke-width="10"/>
+      <ellipse cx="400" cy="308" rx="135" ry="102" fill="#C97A3A"/>
+      <path d="M285 305 Q345 260 410 308 T515 300" stroke="#A85E24" stroke-width="14" fill="none" stroke-linecap="round"/>
+      <path d="M295 332 Q360 288 425 332 T505 325" stroke="#DF9555" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <circle cx="445" cy="268" r="36" fill="#FFFFFF"/>
+      <circle cx="448" cy="268" r="17" fill="#F59E0B"/>
+      <circle cx="340" cy="275" r="11" fill="#2F855A"/>
+      <circle cx="362" cy="338" r="10" fill="#D9433F"/>
+    
+  <g transform="translate(28, 28)">
+    <rect x="0" y="0" width="138" height="32" rx="16" fill="#FFFFFF" opacity="0.88"/>
+    <text x="69" y="21" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4" fill="#777777">FOTO DEMO</text>
+  </g>
+</svg>

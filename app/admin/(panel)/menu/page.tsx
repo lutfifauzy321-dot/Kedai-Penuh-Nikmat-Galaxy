@@ -1,0 +1,711 @@
+"use client";
+
+import { useState } from "react";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Pencil, Plus, Search, Sparkles, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { toast } from "sonner";
+import { useApi, useDebounced } from "@/hooks/use-api";
+import { apiFetch } from "@/lib/fetcher";
+import { formatRupiah } from "@/lib/utils";
+import { menuSchema, type MenuInput, type MenuParsed } from "@/lib/validations";
+import type { Paginated } from "@/types";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox, Switch } from "@/components/ui/controls";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/alert-dialog";
+import { Input, Textarea } from "@/components/ui/input";
+import { Field } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { EmptyState, ErrorState, PageHeader, Pagination } from "@/components/shared/common";
+import { MenuImage } from "@/components/shared/menu-image";
+import { ImageUploader } from "@/components/shared/image-uploader";
+
+interface AdminMenuRow {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  price: number;
+  imageUrl: string | null;
+  categoryId: number;
+  categoryName: string;
+  categoryActive: boolean;
+  isAvailable: boolean;
+  isRecommended: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  orderCount: number;
+  variants: Array<{
+    id: number;
+    name: string;
+    priceAdjustment: number;
+    isAvailable: boolean;
+    isDefault: boolean;
+  }>;
+  addons: Array<{
+    id: number;
+    name: string;
+    price: number;
+    isAvailable: boolean;
+  }>;
+}
+
+interface CategoryOption {
+  id: number;
+  name: string;
+  isActive: boolean;
+}
+
+export default function AdminMenuPage() {
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounced(search, 300);
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<AdminMenuRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminMenuRow | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const categoriesRes = useApi<{ data: CategoryOption[] }>("/api/admin/categories");
+  const categories = categoriesRes.data?.data ?? [];
+
+  const menuUrl = `/api/admin/menus?q=${encodeURIComponent(debouncedSearch)}&categoryId=${categoryFilter}&status=${statusFilter}&page=${page}&pageSize=10`;
+  const { data, isLoading, error, refresh, reload } = useApi<Paginated<AdminMenuRow>>(menuUrl);
+
+  const form = useForm<MenuInput, unknown, MenuParsed>({
+    resolver: zodResolver(menuSchema),
+    defaultValues: {
+      name: "",
+      description: "",
+      price: 15000,
+      categoryId: categories[0]?.id ?? 0,
+      imageUrl: null,
+      isAvailable: true,
+      isRecommended: false,
+      isActive: true,
+      sortOrder: 0,
+      variants: [],
+      addons: [],
+    },
+  });
+
+  const variantsArray = useFieldArray({ control: form.control, name: "variants" });
+  const addonsArray = useFieldArray({ control: form.control, name: "addons" });
+
+  const openCreate = () => {
+    if (categories.length === 0) {
+      toast.error("Tambahkan minimal satu kategori terlebih dahulu.");
+      return;
+    }
+    setEditing(null);
+    form.reset({
+      name: "",
+      description: "",
+      price: 15000,
+      categoryId: categories[0]!.id,
+      imageUrl: null,
+      isAvailable: true,
+      isRecommended: false,
+      isActive: true,
+      sortOrder: 0,
+      variants: [],
+      addons: [],
+    });
+    setDialogOpen(true);
+  };
+
+  const openEdit = (menu: AdminMenuRow) => {
+    setEditing(menu);
+    form.reset({
+      name: menu.name,
+      description: menu.description ?? "",
+      price: menu.price,
+      categoryId: menu.categoryId,
+      imageUrl: menu.imageUrl,
+      isAvailable: menu.isAvailable,
+      isRecommended: menu.isRecommended,
+      isActive: menu.isActive,
+      sortOrder: menu.sortOrder,
+      variants: menu.variants.map((v) => ({
+        id: v.id,
+        name: v.name,
+        priceAdjustment: v.priceAdjustment,
+        isAvailable: v.isAvailable,
+        isDefault: v.isDefault,
+      })),
+      addons: menu.addons.map((a) => ({
+        id: a.id,
+        name: a.name,
+        price: a.price,
+        isAvailable: a.isAvailable,
+      })),
+    });
+    setDialogOpen(true);
+  };
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    try {
+      if (editing) {
+        await apiFetch(`/api/admin/menus/${editing.id}`, { method: "PUT", json: values });
+        toast.success(`Menu "${values.name}" diperbarui.`);
+      } else {
+        await apiFetch("/api/admin/menus", { method: "POST", json: values });
+        toast.success(`Menu "${values.name}" ditambahkan.`);
+      }
+      setDialogOpen(false);
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal menyimpan menu.");
+    }
+  });
+
+  const handleQuickToggle = async (
+    menu: AdminMenuRow,
+    patch: { isAvailable?: boolean; isRecommended?: boolean },
+  ) => {
+    try {
+      await apiFetch(`/api/admin/menus/${menu.id}`, { method: "PATCH", json: patch });
+      toast.success(
+        patch.isAvailable !== undefined
+          ? `${menu.name} ditandai ${patch.isAvailable ? "Tersedia" : "Habis"}.`
+          : `Status rekomendasi ${menu.name} diperbarui.`,
+      );
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal memperbarui menu.");
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await apiFetch<{ softDeleted: boolean }>(`/api/admin/menus/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      toast.success(
+        res.softDeleted
+          ? `Menu "${deleteTarget.name}" diarsipkan agar riwayat transaksi tetap tersimpan.`
+          : `Menu "${deleteTarget.name}" berhasil dihapus.`,
+      );
+      setDeleteTarget(null);
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal menghapus menu.");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  if (error && !data) {
+    return <ErrorState message={error} onRetry={reload} />;
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Manajemen Menu"
+        description="Kelola daftar makanan, minuman, foto produk, varian level/porsi, add-on, dan ketersediaan stok."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus /> Tambah Menu
+          </Button>
+        }
+      />
+
+      {/* Filter Bar */}
+      <Card className="mb-4">
+        <CardContent className="grid gap-3 p-4 sm:grid-cols-[1fr_200px_180px]">
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Cari nama atau deskripsi menu..."
+              className="pl-9"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+
+          <Select
+            value={categoryFilter}
+            onValueChange={(v) => {
+              setCategoryFilter(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Semua Kategori" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua Kategori</SelectItem>
+              {categories.map((c) => (
+                <SelectItem key={c.id} value={String(c.id)}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={statusFilter}
+            onValueChange={(v) => {
+              setStatusFilter(v);
+              setPage(1);
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Semua Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Semua Status</SelectItem>
+              <SelectItem value="available">Tersedia</SelectItem>
+              <SelectItem value="unavailable">Stok Habis</SelectItem>
+              <SelectItem value="inactive">Nonaktif / Disembunyikan</SelectItem>
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      {/* Tabel Menu */}
+      <Card>
+        <CardContent className="p-0">
+          {isLoading || !data ? (
+            <div className="grid gap-3 p-5">
+              <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-14 w-full" />
+              <Skeleton className="h-14 w-full" />
+            </div>
+          ) : data.data.length === 0 ? (
+            <EmptyState
+              icon={UtensilsCrossed}
+              title="Tidak ada menu yang cocok"
+              description="Ubah kata kunci pencarian atau tambahkan menu baru untuk pelanggan."
+              action={
+                <Button onClick={openCreate}>
+                  <Plus /> Tambah Menu
+                </Button>
+              }
+            />
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Menu</TableHead>
+                    <TableHead>Kategori</TableHead>
+                    <TableHead>Harga Dasar</TableHead>
+                    <TableHead>Varian & Add-on</TableHead>
+                    <TableHead>Ketersediaan</TableHead>
+                    <TableHead className="text-right">Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.data.map((m) => (
+                    <TableRow key={m.id}>
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <MenuImage
+                            src={m.imageUrl}
+                            alt={m.name}
+                            className="size-12 shrink-0 rounded-xl border"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5 font-bold">
+                              <span>{m.name}</span>
+                              {m.isRecommended && (
+                                <Badge variant="brand" className="text-[10px]">
+                                  <Sparkles className="size-3" /> Rekomendasi
+                                </Badge>
+                              )}
+                              {!m.isActive && (
+                                <Badge variant="muted" className="text-[10px]">
+                                  Disembunyikan
+                                </Badge>
+                              )}
+                            </div>
+                            {m.description && (
+                              <p className="line-clamp-1 max-w-xs text-xs text-muted-foreground">
+                                {m.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">{m.categoryName}</Badge>
+                      </TableCell>
+                      <TableCell className="tabular font-bold">{formatRupiah(m.price)}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
+                          <span>{m.variants.length} varian</span>
+                          <span>·</span>
+                          <span>{m.addons.length} add-on</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            checked={m.isAvailable}
+                            onCheckedChange={(checked) =>
+                              handleQuickToggle(m, { isAvailable: checked })
+                            }
+                          />
+                          <Badge variant={m.isAvailable ? "success" : "danger"}>
+                            {m.isAvailable ? "Tersedia" : "Habis"}
+                          </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Button variant="outline" size="sm" onClick={() => openEdit(m)}>
+                            <Pencil /> Edit
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
+                            className="text-destructive hover:bg-red-50"
+                            onClick={() => setDeleteTarget(m)}
+                            title="Hapus menu"
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+
+              <Pagination
+                page={data.page}
+                totalPages={data.totalPages}
+                total={data.total}
+                onPageChange={setPage}
+              />
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Modal Tambah / Edit Menu */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editing ? `Edit Menu: ${editing.name}` : "Tambah Menu Baru"}</DialogTitle>
+            <DialogDescription>
+              Lengkapi informasi menu, foto, varian (misal level pedas/ukuran), serta pilihan topping tambahan.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={onSubmit} className="grid gap-5">
+            <Field label="Foto Menu" error={form.formState.errors.imageUrl?.message}>
+              <Controller
+                control={form.control}
+                name="imageUrl"
+                render={({ field }) => (
+                  <ImageUploader value={field.value} onChange={field.onChange} />
+                )}
+              />
+            </Field>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Nama Menu" required error={form.formState.errors.name?.message}>
+                <Input placeholder="Contoh: Mie Pedas Nikmat" {...form.register("name")} />
+              </Field>
+
+              <Field label="Kategori" required error={form.formState.errors.categoryId?.message}>
+                <Controller
+                  control={form.control}
+                  name="categoryId"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value ? String(field.value) : ""}
+                      onValueChange={(v) => field.onChange(Number(v))}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Pilih kategori" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map((c) => (
+                          <SelectItem key={c.id} value={String(c.id)}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </Field>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="Harga Dasar (Rp)"
+                required
+                error={form.formState.errors.price?.message}
+                hint="Gunakan angka penuh Rupiah, contoh: 16000"
+              >
+                <Input type="number" min={0} step={500} {...form.register("price")} />
+              </Field>
+
+              <Field label="Urutan Tampil" error={form.formState.errors.sortOrder?.message}>
+                <Input type="number" min={0} {...form.register("sortOrder")} />
+              </Field>
+            </div>
+
+            <Field label="Deskripsi Menu" error={form.formState.errors.description?.message}>
+              <Textarea
+                rows={2}
+                placeholder="Jelaskan komposisi atau cita rasa hidangan..."
+                {...form.register("description")}
+              />
+            </Field>
+
+            {/* Status Switches */}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="flex items-center justify-between rounded-xl border bg-background p-3">
+                <div>
+                  <p className="text-xs font-bold">Tersedia</p>
+                  <p className="text-[11px] text-muted-foreground">Bisa dipesan</p>
+                </div>
+                <Switch
+                  checked={form.watch("isAvailable")}
+                  onCheckedChange={(v) => form.setValue("isAvailable", v)}
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border bg-background p-3">
+                <div>
+                  <p className="text-xs font-bold">Rekomendasi</p>
+                  <p className="text-[11px] text-muted-foreground">Tampil unggulan</p>
+                </div>
+                <Switch
+                  checked={form.watch("isRecommended")}
+                  onCheckedChange={(v) => form.setValue("isRecommended", v)}
+                />
+              </div>
+
+              <div className="flex items-center justify-between rounded-xl border bg-background p-3">
+                <div>
+                  <p className="text-xs font-bold">Menu Aktif</p>
+                  <p className="text-[11px] text-muted-foreground">Tampil di katalog</p>
+                </div>
+                <Switch
+                  checked={form.watch("isActive")}
+                  onCheckedChange={(v) => form.setValue("isActive", v)}
+                />
+              </div>
+            </div>
+
+            {/* Varian Menu */}
+            <div className="rounded-xl border p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-bold">Varian Menu (Opsional)</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Contoh: Level Pedas 1/2/3, Porsi Reguler/Jumbo, atau Dingin/Hangat.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  onClick={() =>
+                    variantsArray.append({
+                      name: "",
+                      priceAdjustment: 0,
+                      isAvailable: true,
+                      isDefault: variantsArray.fields.length === 0,
+                    })
+                  }
+                >
+                  <Plus /> Tambah Varian
+                </Button>
+              </div>
+
+              {variantsArray.fields.length > 0 && (
+                <div className="mt-3 grid gap-2.5">
+                  {variantsArray.fields.map((field, index) => (
+                    <div
+                      key={field.id}
+                      className="grid items-center gap-2 rounded-lg border bg-background p-2.5 sm:grid-cols-[1fr_130px_auto_auto_auto]"
+                    >
+                      <Input
+                        placeholder="Nama varian (mis. Level 2)"
+                        className="h-9 text-xs"
+                        {...form.register(`variants.${index}.name`)}
+                      />
+                      <Input
+                        type="number"
+                        step={500}
+                        placeholder="+/- Harga"
+                        className="h-9 text-xs"
+                        title="Selisih harga dari harga dasar (Rp)"
+                        {...form.register(`variants.${index}.priceAdjustment`)}
+                      />
+                      <label className="flex items-center gap-1.5 text-xs font-medium">
+                        <Checkbox
+                          checked={form.watch(`variants.${index}.isDefault`)}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              variantsArray.fields.forEach((_, idx) =>
+                                form.setValue(`variants.${idx}.isDefault`, idx === index),
+                              );
+                            }
+                          }}
+                        />
+                        Default
+                      </label>
+                      <label className="flex items-center gap-1.5 text-xs font-medium">
+                        <Checkbox
+                          checked={form.watch(`variants.${index}.isAvailable`)}
+                          onCheckedChange={(checked) =>
+                            form.setValue(`variants.${index}.isAvailable`, Boolean(checked))
+                          }
+                        />
+                        Ada
+                      </label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-destructive"
+                        onClick={() => variantsArray.remove(index)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Add-ons / Topping */}
+            <div className="rounded-xl border p-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-bold">Add-ons / Topping (Opsional)</h4>
+                  <p className="text-xs text-muted-foreground">
+                    Pelanggan dapat memilih satu atau beberapa tambahan menu sekaligus.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  onClick={() =>
+                    addonsArray.append({
+                      name: "",
+                      price: 3000,
+                      isAvailable: true,
+                    })
+                  }
+                >
+                  <Plus /> Tambah Add-on
+                </Button>
+              </div>
+
+              {addonsArray.fields.length > 0 && (
+                <div className="mt-3 grid gap-2.5">
+                  {addonsArray.fields.map((field, index) => (
+                    <div
+                      key={field.id}
+                      className="grid items-center gap-2 rounded-lg border bg-background p-2.5 sm:grid-cols-[1fr_130px_auto_auto]"
+                    >
+                      <Input
+                        placeholder="Nama topping (mis. Telur Ceplok)"
+                        className="h-9 text-xs"
+                        {...form.register(`addons.${index}.name`)}
+                      />
+                      <Input
+                        type="number"
+                        min={0}
+                        step={500}
+                        placeholder="Harga (Rp)"
+                        className="h-9 text-xs"
+                        {...form.register(`addons.${index}.price`)}
+                      />
+                      <label className="flex items-center gap-1.5 text-xs font-medium">
+                        <Checkbox
+                          checked={form.watch(`addons.${index}.isAvailable`)}
+                          onCheckedChange={(checked) =>
+                            form.setValue(`addons.${index}.isAvailable`, Boolean(checked))
+                          }
+                        />
+                        Ada
+                      </label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-destructive"
+                        onClick={() => addonsArray.remove(index)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" loading={form.formState.isSubmitting}>
+                {editing ? "Simpan Perubahan" : "Simpan Menu"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        loading={deleting}
+        title="Hapus Menu?"
+        description={
+          deleteTarget
+            ? deleteTarget.orderCount > 0
+              ? `Menu "${deleteTarget.name}" sudah memiliki ${deleteTarget.orderCount} riwayat pesanan. Sistem akan melakukan soft-delete (arsip) agar data transaksi historis tetap terjaga.`
+              : `Anda yakin ingin menghapus menu "${deleteTarget.name}" secara permanen?`
+            : undefined
+        }
+        confirmLabel="Ya, Hapus Menu"
+        onConfirm={handleDelete}
+      />
+    </div>
+  );
+}

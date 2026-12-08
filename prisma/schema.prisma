@@ -1,0 +1,348 @@
+// Prisma schema — Kedai Penuh Nikmat Galaxy QR Ordering System
+// Database: PostgreSQL (Supabase)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================
+// ENUMS
+// ============================================================
+
+enum UserRole {
+  ADMIN
+  CASHIER
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT // Menunggu pembayaran
+  PAID // Pembayaran berhasil (pesanan baru masuk kasir)
+  WAITING // Menunggu diproses (diterima kasir)
+  PROCESSING // Sedang diproses
+  READY // Siap disajikan
+  COMPLETED // Selesai
+  CANCELLED // Dibatalkan
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  MIDTRANS
+  SIMULATION // hanya untuk development, tidak pernah dianggap pembayaran sungguhan
+  CASH
+}
+
+// ============================================================
+// USERS & AUTH
+// ============================================================
+
+model User {
+  id           String    @id @default(cuid())
+  authUserId   String?   @unique @map("auth_user_id") @db.Uuid
+  name         String    @db.VarChar(100)
+  email        String    @unique @db.VarChar(191)
+  passwordHash String?   @map("password_hash") @db.VarChar(255)
+  role         UserRole  @default(CASHIER)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  statusLogs       OrderStatusLog[]
+  confirmedPayments Payment[]       @relation("PaymentConfirmedBy")
+
+  @@map("users")
+}
+
+// ============================================================
+// MENU
+// ============================================================
+
+model Category {
+  id          Int       @id @default(autoincrement())
+  name        String    @db.VarChar(100)
+  slug        String    @unique @db.VarChar(120)
+  description String?   @db.VarChar(255)
+  sortOrder   Int       @default(0) @map("sort_order")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  menus Menu[]
+
+  @@index([isActive, sortOrder])
+  @@map("categories")
+}
+
+model Menu {
+  id               Int       @id @default(autoincrement())
+  categoryId       Int       @map("category_id")
+  name             String    @db.VarChar(150)
+  slug             String    @unique @db.VarChar(180)
+  description      String?   @db.Text
+  price            Decimal   @db.Decimal(12, 2)
+  imageUrl         String?   @map("image_url") @db.VarChar(500)
+  isAvailable      Boolean   @default(true) @map("is_available")
+  isRecommended    Boolean   @default(false) @map("is_recommended")
+  isActive         Boolean   @default(true) @map("is_active")
+  sortOrder        Int       @default(0) @map("sort_order")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  category   Category      @relation(fields: [categoryId], references: [id])
+  variants   MenuVariant[]
+  addons     MenuAddon[]
+  orderItems OrderItem[]
+
+  @@index([categoryId])
+  @@index([deletedAt, isActive])
+  @@map("menus")
+}
+
+model MenuVariant {
+  id              Int       @id @default(autoincrement())
+  menuId          Int       @map("menu_id")
+  name            String    @db.VarChar(100)
+  priceAdjustment Decimal   @default(0) @map("price_adjustment") @db.Decimal(12, 2)
+  isAvailable     Boolean   @default(true) @map("is_available")
+  isDefault       Boolean   @default(false) @map("is_default")
+  sortOrder       Int       @default(0) @map("sort_order")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  menu       Menu        @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([menuId])
+  @@map("menu_variants")
+}
+
+model MenuAddon {
+  id          Int       @id @default(autoincrement())
+  menuId      Int       @map("menu_id")
+  name        String    @db.VarChar(100)
+  price       Decimal   @default(0) @db.Decimal(12, 2)
+  isAvailable Boolean   @default(true) @map("is_available")
+  sortOrder   Int       @default(0) @map("sort_order")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  menu       Menu             @relation(fields: [menuId], references: [id], onDelete: Cascade)
+  orderAddons OrderItemAddon[]
+
+  @@index([menuId])
+  @@map("menu_addons")
+}
+
+// ============================================================
+// TABLES
+// ============================================================
+
+model RestaurantTable {
+  id        Int       @id @default(autoincrement())
+  number    String    @unique @db.VarChar(20) // contoh: "01"
+  name      String    @db.VarChar(50) // contoh: "Meja 01"
+  token     String    @unique @db.VarChar(64) // token acak untuk QR, bukan ID berurutan
+  capacity  Int       @default(4)
+  location  String?   @db.VarChar(100)
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  orders Order[]
+
+  @@map("restaurant_tables")
+}
+
+// ============================================================
+// ORDERS
+// ============================================================
+
+model Order {
+  id                   String      @id @default(cuid())
+  orderNumber          String      @unique @map("order_number") @db.VarChar(30)
+  tableId              Int         @map("table_id")
+  tableNameSnapshot    String      @map("table_name_snapshot") @db.VarChar(50)
+  customerName         String?     @map("customer_name") @db.VarChar(100)
+  notes                String?     @db.VarChar(500)
+  status               OrderStatus @default(PENDING_PAYMENT)
+  paymentMethodCode    String      @map("payment_method_code") @db.VarChar(30)
+  subtotal             Decimal     @db.Decimal(12, 2)
+  taxPercent           Decimal     @default(0) @map("tax_percent") @db.Decimal(5, 2)
+  taxAmount            Decimal     @default(0) @map("tax_amount") @db.Decimal(12, 2)
+  serviceChargePercent Decimal     @default(0) @map("service_charge_percent") @db.Decimal(5, 2)
+  serviceChargeAmount  Decimal     @default(0) @map("service_charge_amount") @db.Decimal(12, 2)
+  total                Decimal     @db.Decimal(12, 2)
+  paidAt               DateTime?   @map("paid_at")
+  completedAt          DateTime?   @map("completed_at")
+  cancelledAt          DateTime?   @map("cancelled_at")
+  cancelReason         String?     @map("cancel_reason") @db.VarChar(255)
+  createdAt            DateTime    @default(now()) @map("created_at")
+  updatedAt            DateTime    @updatedAt @map("updated_at")
+
+  table         RestaurantTable  @relation(fields: [tableId], references: [id])
+  paymentMethod PaymentMethod    @relation(fields: [paymentMethodCode], references: [code])
+  items         OrderItem[]
+  payments      Payment[]
+  statusLogs    OrderStatusLog[]
+
+  @@index([status, createdAt])
+  @@index([tableId, status])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderItem {
+  id                  Int      @id @default(autoincrement())
+  orderId             String   @map("order_id")
+  menuId              Int      @map("menu_id")
+  variantId           Int?     @map("variant_id")
+  // Snapshot: data tidak berubah walau admin mengedit menu
+  menuNameSnapshot    String   @map("menu_name_snapshot") @db.VarChar(150)
+  variantNameSnapshot String?  @map("variant_name_snapshot") @db.VarChar(100)
+  unitPrice           Decimal  @map("unit_price") @db.Decimal(12, 2) // harga dasar + penyesuaian varian
+  addonsTotal         Decimal  @default(0) @map("addons_total") @db.Decimal(12, 2) // total add-on per 1 porsi
+  quantity            Int
+  lineTotal           Decimal  @map("line_total") @db.Decimal(12, 2) // (unitPrice + addonsTotal) * quantity
+  notes               String?  @db.VarChar(255)
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  order   Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menu    Menu             @relation(fields: [menuId], references: [id])
+  variant MenuVariant?     @relation(fields: [variantId], references: [id])
+  addons  OrderItemAddon[]
+
+  @@index([orderId])
+  @@index([menuId])
+  @@map("order_items")
+}
+
+model OrderItemAddon {
+  id                Int     @id @default(autoincrement())
+  orderItemId       Int     @map("order_item_id")
+  addonId           Int?    @map("addon_id")
+  addonNameSnapshot String  @map("addon_name_snapshot") @db.VarChar(100)
+  price             Decimal @db.Decimal(12, 2)
+
+  orderItem OrderItem  @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  addon     MenuAddon? @relation(fields: [addonId], references: [id], onDelete: SetNull)
+
+  @@index([orderItemId])
+  @@map("order_item_addons")
+}
+
+// ============================================================
+// PAYMENTS
+// ============================================================
+
+model PaymentMethod {
+  id          Int             @id @default(autoincrement())
+  code        String          @unique @db.VarChar(30) // QRIS, CASH
+  name        String          @db.VarChar(100)
+  description String?         @db.VarChar(255)
+  provider    PaymentProvider
+  isActive    Boolean         @default(true) @map("is_active")
+  sortOrder   Int             @default(0) @map("sort_order")
+  createdAt   DateTime        @default(now()) @map("created_at")
+  updatedAt   DateTime        @updatedAt @map("updated_at")
+
+  orders   Order[]
+  payments Payment[]
+
+  @@map("payment_methods")
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  orderId           String          @map("order_id")
+  paymentMethodCode String          @map("payment_method_code") @db.VarChar(30)
+  provider          PaymentProvider
+  // ID transaksi yang dikirim ke payment gateway (unik per percobaan bayar)
+  providerOrderId   String          @unique @map("provider_order_id") @db.VarChar(64)
+  providerTxnId     String?         @map("provider_transaction_id") @db.VarChar(100)
+  providerStatus    String?         @map("provider_status") @db.VarChar(50)
+  paymentType       String?         @map("payment_type") @db.VarChar(50)
+  amount            Decimal         @db.Decimal(12, 2)
+  status            PaymentStatus   @default(PENDING)
+  isSimulated       Boolean         @default(false) @map("is_simulated")
+  snapToken         String?         @map("snap_token") @db.VarChar(255)
+  redirectUrl       String?         @map("redirect_url") @db.VarChar(500)
+  rawResponse       Json?           @map("raw_response")
+  paidAt            DateTime?       @map("paid_at")
+  expiresAt         DateTime?       @map("expires_at")
+  confirmedById     String?         @map("confirmed_by_id")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  paymentMethod PaymentMethod @relation(fields: [paymentMethodCode], references: [code])
+  confirmedBy   User?         @relation("PaymentConfirmedBy", fields: [confirmedById], references: [id])
+
+  @@index([orderId])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+// ============================================================
+// AUDIT
+// ============================================================
+
+model OrderStatusLog {
+  id         Int          @id @default(autoincrement())
+  orderId    String       @map("order_id")
+  fromStatus OrderStatus? @map("from_status")
+  toStatus   OrderStatus  @map("to_status")
+  note       String?      @db.VarChar(255)
+  changedById String?     @map("changed_by_id")
+  actor      String       @default("SYSTEM") @db.VarChar(30) // SYSTEM | CUSTOMER | PAYMENT_GATEWAY | USER
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy User? @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_logs")
+}
+
+// ============================================================
+// SETTINGS (single row, id = 1)
+// ============================================================
+
+model RestaurantSetting {
+  id                   Int      @id @default(1)
+  restaurantName       String   @map("restaurant_name") @db.VarChar(150)
+  tagline              String?  @db.VarChar(200)
+  logoUrl              String?  @map("logo_url") @db.VarChar(500)
+  address              String?  @db.VarChar(500)
+  phone                String?  @db.VarChar(30)
+  taxPercent           Decimal  @default(0) @map("tax_percent") @db.Decimal(5, 2)
+  serviceChargePercent Decimal  @default(0) @map("service_charge_percent") @db.Decimal(5, 2)
+  isOpen               Boolean  @default(true) @map("is_open")
+  openTime             String   @default("10:00") @map("open_time") @db.VarChar(5)
+  closeTime            String   @default("22:00") @map("close_time") @db.VarChar(5)
+  enforceOperatingHours Boolean @default(false) @map("enforce_operating_hours")
+  paymentExpiryMinutes Int      @default(15) @map("payment_expiry_minutes")
+  closedMessage        String?  @map("closed_message") @db.VarChar(255)
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@map("restaurant_settings")
+}

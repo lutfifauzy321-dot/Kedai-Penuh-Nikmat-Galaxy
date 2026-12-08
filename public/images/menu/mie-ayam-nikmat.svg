@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <rect width="800" height="600" fill="#F6EFE7"/>
+  <circle cx="400" cy="300" r="250" fill="#FFFFFF" opacity="0.38"/>
+  
+      <circle cx="400" cy="300" r="190" fill="#FFFFFF" stroke="#E5DDD3" stroke-width="10"/>
+      <circle cx="400" cy="300" r="152" fill="#FFF9F0"/>
+      <ellipse cx="400" cy="310" rx="125" ry="95" fill="#F6CE76"/>
+      <path d="M295 305 Q355 265 415 305 T505 300" stroke="#E2B24C" stroke-width="13" fill="none" stroke-linecap="round"/>
+      <path d="M300 330 Q360 290 420 330 T500 322" stroke="#D9A53E" stroke-width="13" fill="none" stroke-linecap="round"/>
+      <ellipse cx="395" cy="280" rx="65" ry="38" fill="#8C4A27"/>
+      <circle cx="375" cy="275" r="14" fill="#A35B34"/>
+      <circle cx="412" cy="283" r="16" fill="#7A3E1E"/>
+      <ellipse cx="325" cy="275" rx="28" ry="16" fill="#2F855A" transform="rotate(-25 325 275)"/>
+      <ellipse cx="470" cy="330" rx="26" ry="15" fill="#38A169" transform="rotate(20 470 330)"/>
+    
+  <g transform="translate(28, 28)">
+    <rect x="0" y="0" width="138" height="32" rx="16" fill="#FFFFFF" opacity="0.88"/>
+    <text x="69" y="21" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4" fill="#777777">FOTO DEMO</text>
+  </g>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <rect width="800" height="600" fill="#F8EEE8"/>
+  <circle cx="400" cy="300" r="250" fill="#FFFFFF" opacity="0.38"/>
+  
+      <circle cx="400" cy="300" r="192" fill="#FFFFFF" stroke="#E6DBD2" stroke-width="10"/>
+      <circle cx="400" cy="305" r="122" fill="#C87438"/>
+      <circle cx="370" cy="285" r="5" fill="#E9A56F"/>
+      <circle cx="420" cy="330" r="5" fill="#E9A56F"/>
+      <circle cx="355" cy="325" r="5" fill="#2F855A"/>
+      <circle cx="430" cy="278" r="46" fill="#FFFFFF"/>
+      <circle cx="433" cy="278" r="21" fill="#F59E0B"/>
+      <circle cx="315" cy="245" r="20" fill="#84CC16" opacity="0.85"/>
+      <circle cx="295" cy="270" r="20" fill="#EF4444" opacity="0.85"/>
+      <ellipse cx="485" cy="355" rx="34" ry="22" fill="#FDE68A" stroke="#F59E0B" stroke-width="3"/>
+    
+  <g transform="translate(28, 28)">
+    <rect x="0" y="0" width="138" height="32" rx="16" fill="#FFFFFF" opacity="0.88"/>
+    <text x="69" y="21" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4" fill="#777777">FOTO DEMO</text>
+  </g>
+</svg>

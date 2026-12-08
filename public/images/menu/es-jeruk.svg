@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <rect width="800" height="600" fill="#FAF1E4"/>
+  <circle cx="400" cy="300" r="250" fill="#FFFFFF" opacity="0.38"/>
+  
+      <ellipse cx="400" cy="445" rx="95" ry="18" fill="#EAE0D1"/>
+      <polygon points="330,185 470,185 452,435 348,435" fill="#FFFFFF" stroke="#E4DACB" stroke-width="8" stroke-linejoin="round"/>
+      <polygon points="336,220 464,220 448,427 352,427" fill="#F59E0B"/>
+      <circle cx="470" cy="190" r="36" fill="#FB923C" stroke="#FFFBEB" stroke-width="6"/>
+      <rect x="360" y="238" width="32" height="30" rx="6" fill="#FFFFFF" opacity="0.65" transform="rotate(-8 376 253)"/>
+      <rect x="406" y="250" width="32" height="30" rx="6" fill="#FFFFFF" opacity="0.6" transform="rotate(14 422 265)"/>
+    
+  <g transform="translate(28, 28)">
+    <rect x="0" y="0" width="138" height="32" rx="16" fill="#FFFFFF" opacity="0.88"/>
+    <text x="69" y="21" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4" fill="#777777">FOTO DEMO</text>
+  </g>
+</svg>

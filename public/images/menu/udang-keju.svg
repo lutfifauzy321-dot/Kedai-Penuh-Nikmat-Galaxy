@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
+  <rect width="800" height="600" fill="#F6EFE8"/>
+  <circle cx="400" cy="300" r="250" fill="#FFFFFF" opacity="0.38"/>
+  
+      <circle cx="400" cy="300" r="188" fill="#FFFFFF" stroke="#E6DDD4" stroke-width="10"/>
+      <rect x="295" y="255" width="160" height="46" rx="23" fill="#E89D3C" transform="rotate(-12 375 278)"/>
+      <rect x="325" y="305" width="165" height="46" rx="23" fill="#F2AF4E" transform="rotate(8 407 328)"/>
+      <circle cx="465" cy="265" r="11" fill="#FDE047"/>
+      <circle cx="315" cy="352" r="28" fill="#FFF7ED" stroke="#E5E7EB" stroke-width="4"/>
+      <circle cx="315" cy="352" r="19" fill="#D9433F"/>
+    
+  <g transform="translate(28, 28)">
+    <rect x="0" y="0" width="138" height="32" rx="16" fill="#FFFFFF" opacity="0.88"/>
+    <text x="69" y="21" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4" fill="#777777">FOTO DEMO</text>
+  </g>
+</svg>
