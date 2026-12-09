@@ -67,9 +67,10 @@ export const PUT = handle<Ctx>(async (req, ctx) => {
         slug,
         description: input.description,
         price: new D(input.price),
+        stock: input.stock,
         categoryId: input.categoryId,
         imageUrl: input.imageUrl,
-        isAvailable: input.isAvailable,
+        isAvailable: input.stock === 0 ? false : input.isAvailable,
         isRecommended: input.isRecommended,
         isActive: input.isActive,
         sortOrder: input.sortOrder,
@@ -161,10 +162,25 @@ export const PATCH = handle<Ctx>(async (req, ctx) => {
   const existing = await prisma.menu.findFirst({ where: { id, deletedAt: null } });
   if (!existing) throw new AppError("Menu tidak ditemukan.", 404);
 
+  let nextStock = existing.stock;
+  let nextAvailable = input.isAvailable ?? existing.isAvailable;
+
+  if (typeof input.addStock === "number") {
+    nextStock = (existing.stock ?? 0) + input.addStock;
+    if (nextStock > 0) nextAvailable = true;
+  } else if (input.stock !== undefined) {
+    nextStock = input.stock;
+    if (nextStock === 0) nextAvailable = false;
+    else if (nextStock !== null && nextStock > 0 && input.isAvailable === undefined) {
+      nextAvailable = true;
+    }
+  }
+
   const updated = await prisma.menu.update({
     where: { id },
     data: {
-      isAvailable: input.isAvailable ?? existing.isAvailable,
+      stock: nextStock,
+      isAvailable: nextAvailable,
       isRecommended: input.isRecommended ?? existing.isRecommended,
       isActive: input.isActive ?? existing.isActive,
     },

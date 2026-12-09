@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { OrderStatusValue } from "@/lib/orders/status";
 
 export interface LocalCartItem {
   key: string; // gabungan menuId + variantId + sortedAddonIds + notes
@@ -10,14 +11,17 @@ export interface LocalCartItem {
   variantId: number | null;
   variantName: string | null;
   addons: Array<{ id: number; name: string; price: number }>;
-  unitPrice: number; // hanya untuk estimasi tampilan cepat; server selalu menghitung ulang saat checkout
+  unitPrice: number; // estimasi tampilan cepat; server selalu menghitung ulang saat checkout
   quantity: number;
   notes: string | null;
 }
 
-export interface RecentCustomerOrder {
+export interface ActiveCustomerOrder {
   orderId: string;
   orderNumber: string;
+  status?: OrderStatusValue;
+  total?: number;
+  itemCount?: number;
   createdAt: string;
 }
 
@@ -27,7 +31,9 @@ interface CartContextValue {
   hydrated: boolean;
   totalItems: number;
   estimatedSubtotal: number;
-  recentOrders: RecentCustomerOrder[];
+  /** Hanya pesanan yang sedang dalam proses pada sesi browser ini (tanpa riwayat pesanan selesai). */
+  activeOrders: ActiveCustomerOrder[];
+  favoriteIds: number[];
   addItem: (item: Omit<LocalCartItem, "key">) => void;
   updateQuantity: (key: string, quantity: number) => void;
   removeItem: (key: string) => void;
@@ -35,6 +41,10 @@ interface CartContextValue {
   clearCart: () => void;
   countForMenu: (menuId: number) => number;
   recordOrder: (order: { orderId: string; orderNumber: string }) => void;
+  removeActiveOrder: (orderId: string) => void;
+  syncActiveOrders: () => Promise<void>;
+  isFavorite: (menuId: number) => boolean;
+  toggleFavorite: (menuId: number) => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -61,39 +71,107 @@ export function CartProvider({
   children: React.ReactNode;
 }) {
   const storageKey = `kpg_cart_${tableToken}`;
-  const ordersKey = `kpg_orders_${tableToken}`;
+  const activeOrdersSessionKey = `kpg_active_orders_${tableToken}`;
+  const legacyHistoryKey = `kpg_orders_${tableToken}`;
+  const favoritesKey = "kpg_favorites";
 
   const [items, setItems] = useState<LocalCartItem[]>([]);
-  const [recentOrders, setRecentOrders] = useState<RecentCustomerOrder[]>([]);
+  const [activeOrders, setActiveOrders] = useState<ActiveCustomerOrder[]>([]);
+  const [favoriteIds, setFavoriteIds] = useState<number[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
+  const persistActiveOrders = useCallback(
+    (next: ActiveCustomerOrder[]) => {
+      try {
+        if (next.length === 0) {
+          window.sessionStorage.removeItem(activeOrdersSessionKey);
+        } else {
+          window.sessionStorage.setItem(activeOrdersSessionKey, JSON.stringify(next));
+        }
+      } catch {
+        // ignore
+      }
+    },
+    [activeOrdersSessionKey],
+  );
+
+  const verifyWithServer = useCallback(
+    async (list: ActiveCustomerOrder[]) => {
+      if (list.length === 0) return;
+      try {
+        const ids = list.map((o) => o.orderId).join(",");
+        const res = await fetch(
+          `/api/customer/orders/active?tableToken=${encodeURIComponent(tableToken)}&ids=${encodeURIComponent(ids)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok) return;
+        const json = (await res.json()) as { orders?: ActiveCustomerOrder[] };
+        const verified = Array.isArray(json.orders) ? json.orders : [];
+        setActiveOrders(verified);
+        persistActiveOrders(verified);
+      } catch {
+        // Biarkan data sesi sementara jika sedang offline
+      }
+    },
+    [tableToken, persistActiveOrders],
+  );
+
   useEffect(() => {
+    let initialActive: ActiveCustomerOrder[] = [];
     try {
+      // Hapus key riwayat lama di localStorage agar tidak ada riwayat tertinggal
+      window.localStorage.removeItem(legacyHistoryKey);
+
       const raw = window.localStorage.getItem(storageKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) setItems(parsed);
       }
-      const rawOrders = window.localStorage.getItem(ordersKey);
-      if (rawOrders) {
-        const parsedOrders = JSON.parse(rawOrders);
-        if (Array.isArray(parsedOrders)) setRecentOrders(parsedOrders);
+
+      const rawActive = window.sessionStorage.getItem(activeOrdersSessionKey);
+      if (rawActive) {
+        const parsedActive = JSON.parse(rawActive);
+        if (Array.isArray(parsedActive)) {
+          initialActive = parsedActive;
+          setActiveOrders(parsedActive);
+        }
+      }
+
+      const rawFavs = window.localStorage.getItem(favoritesKey);
+      if (rawFavs) {
+        const parsedFavs = JSON.parse(rawFavs);
+        if (Array.isArray(parsedFavs)) {
+          setFavoriteIds(parsedFavs.filter((id): id is number => typeof id === "number"));
+        }
       }
     } catch {
-      // Abaikan bila localStorage rusak
+      // Abaikan bila storage rusak
     } finally {
       setHydrated(true);
     }
-  }, [storageKey, ordersKey]);
+
+    if (initialActive.length > 0) {
+      void verifyWithServer(initialActive);
+    }
+  }, [storageKey, activeOrdersSessionKey, legacyHistoryKey, verifyWithServer]);
 
   useEffect(() => {
     if (!hydrated) return;
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(items));
     } catch {
-      // Abaikan kuota penuh
+      // ignore
     }
   }, [items, hydrated, storageKey]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      window.localStorage.setItem(favoritesKey, JSON.stringify(favoriteIds));
+    } catch {
+      // ignore
+    }
+  }, [favoriteIds, hydrated]);
 
   const addItem = useCallback((incoming: Omit<LocalCartItem, "key">) => {
     const key = buildCartItemKey(incoming);
@@ -139,22 +217,41 @@ export function CartProvider({
 
   const recordOrder = useCallback(
     (order: { orderId: string; orderNumber: string }) => {
-      setRecentOrders((prev) => {
+      setActiveOrders((prev) => {
         const filtered = prev.filter((o) => o.orderId !== order.orderId);
-        const next = [
-          { ...order, createdAt: new Date().toISOString() },
+        const next: ActiveCustomerOrder[] = [
+          { ...order, status: "PENDING_PAYMENT" as const, createdAt: new Date().toISOString() },
           ...filtered,
-        ].slice(0, 8);
-        try {
-          window.localStorage.setItem(ordersKey, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
+        ].slice(0, 6);
+        persistActiveOrders(next);
         return next;
       });
     },
-    [ordersKey],
+    [persistActiveOrders],
   );
+
+  const removeActiveOrder = useCallback(
+    (orderId: string) => {
+      setActiveOrders((prev) => {
+        const next = prev.filter((o) => o.orderId !== orderId);
+        persistActiveOrders(next);
+        return next;
+      });
+    },
+    [persistActiveOrders],
+  );
+
+  const syncActiveOrders = useCallback(async () => {
+    await verifyWithServer(activeOrders);
+  }, [activeOrders, verifyWithServer]);
+
+  const isFavorite = useCallback((menuId: number) => favoriteIds.includes(menuId), [favoriteIds]);
+
+  const toggleFavorite = useCallback((menuId: number) => {
+    setFavoriteIds((prev) =>
+      prev.includes(menuId) ? prev.filter((id) => id !== menuId) : [...prev, menuId],
+    );
+  }, []);
 
   const totalItems = useMemo(
     () => items.reduce((sum, it) => sum + it.quantity, 0),
@@ -177,7 +274,8 @@ export function CartProvider({
       hydrated,
       totalItems,
       estimatedSubtotal,
-      recentOrders,
+      activeOrders,
+      favoriteIds,
       addItem,
       updateQuantity,
       removeItem,
@@ -185,6 +283,10 @@ export function CartProvider({
       clearCart,
       countForMenu,
       recordOrder,
+      removeActiveOrder,
+      syncActiveOrders,
+      isFavorite,
+      toggleFavorite,
     }),
     [
       tableToken,
@@ -192,7 +294,8 @@ export function CartProvider({
       hydrated,
       totalItems,
       estimatedSubtotal,
-      recentOrders,
+      activeOrders,
+      favoriteIds,
       addItem,
       updateQuantity,
       removeItem,
@@ -200,6 +303,10 @@ export function CartProvider({
       clearCart,
       countForMenu,
       recordOrder,
+      removeActiveOrder,
+      syncActiveOrders,
+      isFavorite,
+      toggleFavorite,
     ],
   );
 

@@ -103,6 +103,7 @@ export interface CustomerMenuDTO {
   name: string;
   description: string | null;
   price: number;
+  stock: number | null;
   imageUrl: string | null;
   isAvailable: boolean;
   isRecommended: boolean;

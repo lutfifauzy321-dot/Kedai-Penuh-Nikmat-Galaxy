@@ -44,26 +44,19 @@ export function LoginForm({ area }: { area: "admin" | "cashier" }) {
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-brand p-10 text-white lg:flex">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
-          style={{
-            backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)",
-            backgroundSize: "22px 22px",
-          }}
-        />
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-brand p-10 text-[#FFF6F6] lg:flex">
         <Wordmark inverted />
         <div className="relative">
-          <p className="text-sm font-semibold tracking-[0.2em] text-white/70 uppercase">
+          <p className="text-sm font-semibold text-[#FFF6F6]/85">
             {area === "admin" ? "Admin Panel" : "Dashboard Kasir"}
           </p>
-          <h1 className="mt-3 max-w-md text-4xl leading-tight font-extrabold">
+          <h1 className="mt-3 max-w-md font-display text-4xl leading-tight font-extrabold tracking-[-0.02em]">
             {area === "admin"
               ? "Kelola menu, meja, dan laporan restoran dalam satu tempat."
-              : "Terima & proses pesanan dari setiap meja secara real-time."}
+              : "Terima dan proses pesanan dari setiap meja secara real-time."}
           </h1>
         </div>
-        <p className="relative text-sm text-white/70">© {new Date().getFullYear()} Kedai Penuh Nikmat Galaxy</p>
+        <p className="relative text-sm text-[#FFF6F6]/80">© {new Date().getFullYear()} Kedai Penuh Nikmat Galaxy</p>
       </div>
 
       <div className="flex items-center justify-center px-5 py-10">

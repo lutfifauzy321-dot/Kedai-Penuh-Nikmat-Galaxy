@@ -24,35 +24,35 @@ export function Wordmark({
   logoUrl?: string | null;
 }) {
   return (
-    <div className={cn("flex items-center gap-2.5", className)}>
+    <div className={cn("flex min-w-0 items-center gap-2 sm:gap-2.5", className)}>
       {logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={logoUrl} alt="Logo" className="size-9 shrink-0 rounded-lg object-cover" />
+        <img src={logoUrl} alt="Logo" className="size-8 shrink-0 rounded-lg object-cover sm:size-9" />
       ) : (
         <div
           className={cn(
-            "flex size-9 shrink-0 items-center justify-center rounded-lg text-[13px] font-extrabold tracking-tighter",
-            inverted ? "bg-white text-brand" : "bg-brand text-white",
+            "flex size-8 shrink-0 items-center justify-center rounded-lg font-display text-xs font-extrabold tracking-tight sm:size-9 sm:text-[13px]",
+            inverted ? "bg-[#FFF6F6] text-brand" : "bg-brand text-[#FFF6F6]",
           )}
           aria-hidden
         >
           KPN
         </div>
       )}
-      <div className="leading-none">
+      <div className="min-w-0 leading-none">
         <div
           className={cn(
-            "text-[10px] font-bold tracking-[0.18em] uppercase",
-            inverted ? "text-white/80" : "text-muted-foreground",
+            "truncate text-[10px] font-semibold tracking-wide sm:text-[11px]",
+            inverted ? "text-[#FFF6F6]/85" : "text-muted-foreground",
           )}
         >
           Kedai Penuh Nikmat
         </div>
         <div
           className={cn(
-            "mt-0.5 font-extrabold tracking-tight",
-            compact ? "text-base" : "text-lg",
-            inverted ? "text-white" : "text-brand",
+            "mt-0.5 truncate font-display font-extrabold tracking-[-0.02em]",
+            compact ? "text-sm sm:text-base" : "text-base sm:text-lg",
+            inverted ? "text-[#FFF6F6]" : "text-brand",
           )}
         >
           GALAXY
@@ -159,8 +159,8 @@ export function PageHeader({
   return (
     <div className={cn("mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-[26px]">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-brand sm:text-[28px]">{title}</h1>
+        {description && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

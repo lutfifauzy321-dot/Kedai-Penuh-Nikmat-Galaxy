@@ -1,17 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
-  <rect width="800" height="600" fill="#F9ECEF"/>
-  <circle cx="400" cy="300" r="250" fill="#FFFFFF" opacity="0.38"/>
+  <rect width="800" height="600" fill="#FCECEF"/>
+  <circle cx="400" cy="300" r="280" fill="#FFFFFF" opacity="0.32"/>
   
-      <ellipse cx="400" cy="430" rx="115" ry="20" fill="#EADADDE0"/>
-      <path d="M275 285 Q400 210 525 285 L490 385 Q400 415 310 385 Z" fill="#FFFFFF" stroke="#E7D8DC" stroke-width="8"/>
-      <path d="M295 285 Q400 185 505 285 Z" fill="#FCE7F3"/>
-      <path d="M330 250 Q400 205 470 250" stroke="#B82025" stroke-width="14" fill="none" stroke-linecap="round"/>
-      <rect x="335" y="295" width="24" height="24" rx="5" fill="#22C55E"/>
-      <rect x="388" y="302" width="24" height="24" rx="5" fill="#F59E0B"/>
-      <rect x="440" y="294" width="24" height="24" rx="5" fill="#1F2937"/>
+      <ellipse cx="400" cy="472" rx="158" ry="26" fill="#ECD8DC"/>
+      <path d="M230 278 Q400 180 570 278 L522 412 Q400 454 278 412 Z" fill="#FFFFFF" stroke="#EBD6DA" stroke-width="10"/>
+      <path d="M260 278 Q400 144 540 278 Z" fill="#FCE7F3"/>
+      <path d="M306 232 Q400 172 494 232" stroke="#C91F28" stroke-width="18" fill="none" stroke-linecap="round"/>
+      <rect x="312" y="294" width="34" height="34" rx="7" fill="#22C55E"/>
+      <rect x="383" y="302" width="34" height="34" rx="7" fill="#F59E0B"/>
+      <rect x="454" y="292" width="34" height="34" rx="7" fill="#1F2937"/>
     
-  <g transform="translate(28, 28)">
-    <rect x="0" y="0" width="138" height="32" rx="16" fill="#FFFFFF" opacity="0.88"/>
-    <text x="69" y="21" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4" fill="#777777">FOTO DEMO</text>
-  </g>
 </svg>

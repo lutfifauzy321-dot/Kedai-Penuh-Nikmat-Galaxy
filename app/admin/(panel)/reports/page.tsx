@@ -283,19 +283,19 @@ export default function AdminReportsPage() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#EBE5DE" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#777777" }} axisLine={false} tickLine={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(219,26,26,0.12)" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5C4B4B" }} axisLine={false} tickLine={false} />
                   <YAxis
-                    tick={{ fontSize: 11, fill: "#777777" }}
+                    tick={{ fontSize: 11, fill: "#5C4B4B" }}
                     axisLine={false}
                     tickLine={false}
                     tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
                   />
                   <Tooltip
                     formatter={(value: number) => [formatRupiah(value), "Pendapatan"]}
-                    contentStyle={{ borderRadius: 12, borderColor: "#EBE5DE", fontSize: 12 }}
+                    contentStyle={{ borderRadius: 12, borderColor: "rgba(219,26,26,0.16)", fontSize: 12 }}
                   />
-                  <Bar dataKey="revenue" fill="#B82025" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                  <Bar dataKey="revenue" fill="#DB1A1A" radius={[6, 6, 0, 0]} maxBarSize={44} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

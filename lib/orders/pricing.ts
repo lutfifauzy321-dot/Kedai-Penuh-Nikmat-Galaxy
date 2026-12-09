@@ -75,6 +75,7 @@ export async function buildQuote(
 
   const lines: QuoteLine[] = [];
   const issues: QuoteIssue[] = [];
+  const requestedByMenu = new Map<number, number>();
 
   input.items.forEach((item, index) => {
     const menu = menuMap.get(item.menuId);
@@ -82,9 +83,20 @@ export async function buildQuote(
       issues.push({ index, message: "Menu ini sudah tidak tersedia." });
       return;
     }
-    if (!menu.isAvailable) {
+    if (!menu.isAvailable || (menu.stock !== null && menu.stock <= 0)) {
       issues.push({ index, message: `${menu.name} sedang habis.` });
       return;
+    }
+    if (menu.stock !== null) {
+      const nextQty = (requestedByMenu.get(menu.id) ?? 0) + item.quantity;
+      if (nextQty > menu.stock) {
+        issues.push({
+          index,
+          message: `Stok ${menu.name} tersisa ${menu.stock} porsi.`,
+        });
+        return;
+      }
+      requestedByMenu.set(menu.id, nextQty);
     }
 
     let variant: (typeof menu.variants)[number] | null = null;

@@ -204,16 +204,16 @@ export default function AdminTablesPage() {
       <html><head><title>Cetak QR Meja — Kedai Penuh Nikmat Galaxy</title>
       <style>
         * { box-sizing: border-box; }
-        body { font-family: system-ui, -apple-system, sans-serif; margin: 20px; background: #fff; color: #252525; }
+        body { font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif; margin: 20px; background: #FFF6F6; color: #1F1414; }
         .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
-        .card { border: 2.5px solid #B82025; border-radius: 20px; padding: 24px 20px; text-align: center; page-break-inside: avoid; }
-        .brand { font-size: 11px; font-weight: 800; letter-spacing: 2.5px; color: #777; }
-        .galaxy { font-size: 22px; font-weight: 900; color: #B82025; margin-top: 2px; }
-        .divider { width: 48px; height: 3px; background: #B82025; margin: 12px auto; border-radius: 99px; }
-        .table-name { font-size: 24px; font-weight: 900; margin-bottom: 10px; }
+        .card { border: 2.5px solid #DB1A1A; background: #FFFFFF; border-radius: 20px; padding: 24px 20px; text-align: center; page-break-inside: avoid; }
+        .brand { font-size: 11px; font-weight: 700; letter-spacing: 1.8px; color: #5C4B4B; }
+        .galaxy { font-size: 22px; font-weight: 800; color: #DB1A1A; margin-top: 2px; }
+        .divider { width: 48px; height: 3px; background: #DB1A1A; margin: 12px auto; border-radius: 99px; }
+        .table-name { font-size: 24px; font-weight: 800; margin-bottom: 10px; }
         .qr { width: 200px; height: 200px; display: block; margin: 0 auto 12px; }
-        .cta { display: inline-block; background: #B82025; color: #fff; font-weight: 800; font-size: 12px; letter-spacing: 1.5px; padding: 6px 16px; border-radius: 99px; }
-        .sub { font-size: 11px; color: #666; margin-top: 10px; line-height: 1.4; }
+        .cta { display: inline-block; background: #DB1A1A; color: #FFF6F6; font-weight: 700; font-size: 12px; letter-spacing: 1px; padding: 6px 16px; border-radius: 99px; }
+        .sub { font-size: 11px; color: #5C4B4B; margin-top: 10px; line-height: 1.5; }
       </style></head><body>
         <div class="grid">${cardsHtml}</div>
         <script>window.onload = () => { window.print(); }</script>

@@ -5,29 +5,28 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowLeft,
+  Armchair,
+  ArrowRight,
   Banknote,
+  ChevronDown,
+  ChevronLeft,
   Lock,
-  Minus,
-  Plus,
   QrCode,
   ShoppingBag,
-  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/fetcher";
-import { formatRupiah } from "@/lib/utils";
+import { cn, formatRupiah } from "@/lib/utils";
 import { useCart } from "@/hooks/use-cart";
 import type { SerializedQuote } from "@/lib/orders/pricing";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/controls";
 import { Input, Textarea } from "@/components/ui/input";
 import { Field } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState, Wordmark } from "@/components/shared/common";
+import { EmptyState } from "@/components/shared/common";
 import { MenuImage } from "@/components/shared/menu-image";
+import { WaveCornerDecoration } from "./customer-chrome";
 
 interface CheckoutViewProps {
   table: {
@@ -59,14 +58,14 @@ export function CheckoutView({
   paymentMode,
 }: CheckoutViewProps) {
   const router = useRouter();
-  const { items, hydrated, updateQuantity, removeItem, removeByIndex, clearCart, recordOrder } =
-    useCart();
+  const { items, hydrated, removeByIndex, clearCart, recordOrder } = useCart();
 
   const [paymentMethodCode, setPaymentMethodCode] = useState<string>(
     paymentMethods[0]?.code ?? "QRIS",
   );
   const [customerName, setCustomerName] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
+  const [notesOpen, setNotesOpen] = useState(false);
   const [quote, setQuote] = useState<SerializedQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
@@ -84,7 +83,7 @@ export function CheckoutView({
     [items],
   );
 
-  // Hitung ulang harga resmi di server setiap isi keranjang berubah
+  // Validasi dan hitung ulang seluruh harga di sisi server
   useEffect(() => {
     if (!hydrated) return;
     if (payloadItems.length === 0) {
@@ -152,18 +151,14 @@ export function CheckoutView({
       recordOrder({ orderId: res.orderId, orderNumber: res.orderNumber });
       clearCart();
 
-      if (res.provider === "MIDTRANS" && res.redirectUrl) {
-        toast.success(`Pesanan ${res.orderNumber} dibuat. Mengarahkan ke pembayaran Midtrans...`);
-        window.location.href = res.redirectUrl;
-        return;
-      }
-
       if (res.paymentError) {
         toast.warning(res.paymentError);
       } else {
-        toast.success(`Pesanan ${res.orderNumber} berhasil dibuat!`);
+        toast.success(`Pesanan ${res.orderNumber} dibuat. Lanjutkan pembayaran.`);
       }
-      router.replace(`/order/${table.token}/tracking/${res.orderId}`);
+
+      // Arahkan ke halaman Pembayaran khusus (Screen 5)
+      router.replace(`/order/${table.token}/payment/${res.orderId}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal membuat pesanan.");
       setSubmitting(false);
@@ -173,57 +168,63 @@ export function CheckoutView({
   if (!hydrated) {
     return (
       <div className="mx-auto max-w-xl px-4 py-8">
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="mt-4 h-48 w-full" />
-        <Skeleton className="mt-4 h-40 w-full" />
+        <Skeleton className="h-14 w-full rounded-2xl" />
+        <Skeleton className="mt-4 h-44 w-full rounded-2xl" />
+        <Skeleton className="mt-4 h-40 w-full rounded-2xl" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-dvh bg-background pb-32">
-      {/* Header */}
-      <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-xl items-center justify-between px-4">
-          <Button variant="ghost" size="sm" asChild className="-ml-2">
-            <Link href={`/order/${table.token}`}>
-              <ArrowLeft /> Kembali ke Menu
-            </Link>
-          </Button>
-          <Badge variant="default" className="px-3 py-1">
-            {table.name}
-          </Badge>
+    <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-[#FFF9F7]">
+      {/* Header Screen 4 */}
+      <header className="sticky top-0 z-20 bg-[#FFF9F7]">
+        <div className="mx-auto flex h-14 max-w-xl items-center justify-between px-4 sm:px-6 md:max-w-2xl">
+          <Link
+            href={`/order/${table.token}/cart`}
+            aria-label="Kembali ke keranjang"
+            className="flex size-10 items-center justify-center rounded-full text-[#252525] transition hover:bg-[#FDECE7]"
+          >
+            <ChevronLeft className="size-5" />
+          </Link>
+          <h1 className="font-sans text-[17px] font-extrabold tracking-tight text-[#252525]">
+            Checkout
+          </h1>
+          <span className="size-10" aria-hidden />
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl px-4 pt-5">
+      <main className="relative z-10 mx-auto w-full max-w-xl flex-1 px-4 pt-2 pb-36 sm:px-6 md:max-w-2xl">
         {items.length === 0 ? (
-          <Card>
-            <CardContent className="p-0">
-              <EmptyState
-                icon={ShoppingBag}
-                title="Keranjang Anda kosong"
-                description="Pilih makanan atau minuman terlebih dahulu sebelum melanjutkan ke pembayaran."
-                action={
-                  <Button asChild>
-                    <Link href={`/order/${table.token}`}>Lihat Daftar Menu</Link>
-                  </Button>
-                }
-              />
-            </CardContent>
-          </Card>
+          <div className="mt-4 rounded-3xl border border-[#F3E4DE] bg-white shadow-[0_2px_10px_rgba(120,40,30,0.05)]">
+            <EmptyState
+              icon={ShoppingBag}
+              title="Keranjang kamu masih kosong"
+              description="Tambahkan makanan atau minuman sebelum melakukan checkout."
+              action={
+                <Button asChild className="rounded-full bg-[#C91F28] px-6 hover:bg-[#B01921]">
+                  <Link href={`/order/${table.token}`}>Lihat Daftar Menu</Link>
+                </Button>
+              }
+            />
+          </div>
         ) : (
-          <form onSubmit={handleSubmit} className="grid gap-4">
-            {/* Info Meja & Brand */}
-            <Card>
-              <CardContent className="flex items-center justify-between gap-3 p-4">
-                <Wordmark compact logoUrl={restaurant.logoUrl} />
-                <div className="text-right">
-                  <p className="text-xs text-muted-foreground">Dine-in di</p>
-                  <p className="text-base font-extrabold text-brand">{table.name}</p>
-                </div>
-              </CardContent>
-            </Card>
+          <form onSubmit={handleSubmit} className="grid gap-5">
+            {/* A. Informasi Meja (Warm Blush Card sesuai Screen 4) */}
+            <div className="flex items-center gap-3.5 rounded-2xl border border-[#F5D8CF] bg-[#FDECE7] px-4 py-3.5">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/80 text-[#C91F28]">
+                <Armchair className="size-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-sans text-[15px] font-extrabold text-[#252525]">
+                  {table.name}
+                  {table.location ? ` · ${table.location}` : ""}
+                </p>
+                <p className="text-xs text-[#7D6661]">
+                  Pastikan nomor meja sudah benar
+                </p>
+              </div>
+            </div>
 
             {/* Peringatan Validasi Server bila ada item habis */}
             {quote && quote.issues.length > 0 && (
@@ -239,7 +240,7 @@ export function CheckoutView({
                         type="button"
                         variant="outline"
                         size="sm"
-                        className="h-7 text-xs"
+                        className="h-7 rounded-full text-xs"
                         onClick={() => removeByIndex(iss.index)}
                       >
                         Hapus Item
@@ -256,131 +257,126 @@ export function CheckoutView({
               </div>
             )}
 
-            {/* Data Pemesan */}
-            <Card>
-              <CardContent className="grid gap-3.5 p-4">
-                <h2 className="text-sm font-extrabold">Informasi Pemesan</h2>
-                <Field label="Nama Pemesan (Opsional)" htmlFor="cust-name">
-                  <Input
-                    id="cust-name"
-                    maxLength={100}
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="Contoh: Kak Raka"
-                  />
-                </Field>
-                <Field label="Catatan Pesanan (Opsional)" htmlFor="order-notes">
-                  <Textarea
-                    id="order-notes"
-                    rows={2}
-                    maxLength={500}
-                    value={orderNotes}
-                    onChange={(e) => setOrderNotes(e.target.value)}
-                    placeholder="Contoh: Tolong sediakan sendok tambahan..."
-                  />
-                </Field>
-              </CardContent>
-            </Card>
+            {/* B. Ringkasan Pesanan (flat clean list sesuai Screen 4) */}
+            <section>
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-sans text-[15px] font-extrabold text-[#252525]">
+                  Ringkasan Pesanan
+                </h2>
+                <Link
+                  href={`/order/${table.token}/cart`}
+                  className="text-xs font-bold text-[#C91F28] hover:underline"
+                >
+                  Ubah
+                </Link>
+              </div>
 
-            {/* Ringkasan Item */}
-            <Card>
-              <CardContent className="p-4">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="text-sm font-extrabold">Ringkasan Pesanan</h2>
-                  <Link
-                    href={`/order/${table.token}`}
-                    className="text-xs font-bold text-brand hover:underline"
-                  >
-                    + Tambah Menu Lain
-                  </Link>
-                </div>
+              <div className="divide-y divide-[#F0DFD9]">
+                {items.map((it, idx) => {
+                  const serverLine = quote?.lines.find((l) => l.index === idx);
+                  const unitWithAddons = serverLine
+                    ? serverLine.unitPrice + serverLine.addonsTotal
+                    : it.unitPrice + it.addons.reduce((s, a) => s + a.price, 0);
+                  const lineAmount = serverLine?.lineTotal ?? unitWithAddons * it.quantity;
 
-                <div className="divide-y">
-                  {items.map((it, idx) => {
-                    const serverLine = quote?.lines.find((l) => l.index === idx);
-                    const lineAmount =
-                      serverLine?.lineTotal ??
-                      (it.unitPrice + it.addons.reduce((s, a) => s + a.price, 0)) * it.quantity;
-
-                    return (
-                      <div key={it.key} className="flex gap-3 py-3 first:pt-0 last:pb-0">
-                        <MenuImage
-                          src={it.imageUrl}
-                          alt={it.menuName}
-                          className="size-14 shrink-0 rounded-xl border"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-start justify-between gap-2">
-                            <h3 className="text-sm font-bold">{it.menuName}</h3>
-                            <button
-                              type="button"
-                              onClick={() => removeItem(it.key)}
-                              className="rounded p-1 text-muted-foreground hover:bg-red-50 hover:text-destructive"
-                              aria-label="Hapus item"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                          {it.variantName && (
-                            <p className="text-xs font-semibold text-brand">{it.variantName}</p>
-                          )}
-                          {it.addons.length > 0 && (
-                            <p className="text-xs text-muted-foreground">
-                              + {it.addons.map((a) => a.name).join(", ")}
-                            </p>
-                          )}
-                          {it.notes && (
-                            <p className="text-xs italic text-muted-foreground">
-                              &ldquo;{it.notes}&rdquo;
-                            </p>
-                          )}
-
-                          <div className="mt-2 flex items-center justify-between">
-                            <span className="tabular text-sm font-extrabold">
-                              {formatRupiah(lineAmount)}
-                            </span>
-                            <div className="flex items-center rounded-lg border bg-background p-0.5">
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(it.key, it.quantity - 1)}
-                                className="flex size-7 items-center justify-center rounded-md hover:bg-card"
-                              >
-                                <Minus className="size-3.5" />
-                              </button>
-                              <span className="tabular w-7 text-center text-xs font-extrabold">
-                                {it.quantity}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => updateQuantity(it.key, it.quantity + 1)}
-                                className="flex size-7 items-center justify-center rounded-md hover:bg-card"
-                              >
-                                <Plus className="size-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
+                  return (
+                    <div key={it.key} className="flex items-start gap-3 py-3 first:pt-0">
+                      <MenuImage
+                        src={it.imageUrl}
+                        alt={it.menuName}
+                        className="size-13 shrink-0 rounded-xl bg-[#FFF1EC]"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-sans text-[13.5px] leading-snug font-bold text-[#252525]">
+                          {it.menuName}
+                          {it.variantName ? ` (${it.variantName})` : ""}
+                        </p>
+                        {it.addons.length > 0 && (
+                          <p className="text-[11.5px] text-[#777777]">
+                            + {it.addons.map((a) => a.name).join(", ")}
+                          </p>
+                        )}
+                        {it.notes && (
+                          <p className="text-[11.5px] italic text-[#777777]">
+                            &ldquo;{it.notes}&rdquo;
+                          </p>
+                        )}
+                        <p className="tabular-nums mt-0.5 text-xs text-[#8A7671]">
+                          {it.quantity} × {formatRupiah(unitWithAddons)}
+                        </p>
                       </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
+                      <span className="tabular-nums shrink-0 font-sans text-[13.5px] font-bold text-[#252525]">
+                        {formatRupiah(lineAmount)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
 
-            {/* Pilihan Metode Pembayaran */}
-            <Card>
-              <CardContent className="p-4">
-                <h2 className="mb-3 text-sm font-extrabold">Metode Pembayaran</h2>
+              {/* C. Rincian Pembayaran Server-Side (Screen 4) */}
+              <div className="mt-3 border-t border-[#EFE0DA] pt-3.5 text-[13.5px]">
+                {quoting && !quote ? (
+                  <div className="grid gap-2">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-6 w-full" />
+                  </div>
+                ) : quote ? (
+                  <div className="grid gap-1.5">
+                    <div className="flex justify-between text-[#5E4E4B]">
+                      <span>Subtotal</span>
+                      <span className="tabular-nums font-semibold text-[#252525]">
+                        {formatRupiah(quote.subtotal)}
+                      </span>
+                    </div>
+                    {quote.serviceChargeAmount > 0 && (
+                      <div className="flex justify-between text-[#5E4E4B]">
+                        <span>Service Charge ({quote.serviceChargePercent}%)</span>
+                        <span className="tabular-nums font-semibold text-[#252525]">
+                          {formatRupiah(quote.serviceChargeAmount)}
+                        </span>
+                      </div>
+                    )}
+                    {quote.taxAmount > 0 && (
+                      <div className="flex justify-between text-[#5E4E4B]">
+                        <span>Pajak ({quote.taxPercent}%)</span>
+                        <span className="tabular-nums font-semibold text-[#252525]">
+                          {formatRupiah(quote.taxAmount)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="mt-2 flex items-baseline justify-between border-t border-[#EFE0DA] pt-2.5">
+                      <span className="text-[15px] font-extrabold text-[#252525]">
+                        Total Pembayaran
+                      </span>
+                      <span className="tabular-nums font-sans text-[19px] font-extrabold text-[#C91F28]">
+                        {formatRupiah(quote.total)}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 flex items-center justify-end gap-1 text-[10.5px] text-[#8A7671]">
+                      <Lock className="size-3 text-[#C91F28]" />
+                      Harga dihitung dan divalidasi di server
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            </section>
 
-                {paymentMethods.length === 0 ? (
-                  <p className="text-xs text-destructive">
-                    Belum ada metode pembayaran yang aktif. Silakan hubungi kasir.
-                  </p>
-                ) : (
+            {/* D. Metode Pembayaran (Single clean white card dengan divider sesuai Screen 4) */}
+            <section>
+              <h2 className="mb-2.5 font-sans text-[15px] font-extrabold text-[#252525]">
+                Metode Pembayaran
+              </h2>
+
+              {paymentMethods.length === 0 ? (
+                <p className="rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs text-destructive">
+                  Belum ada metode pembayaran yang aktif. Silakan hubungi kasir.
+                </p>
+              ) : (
+                <div className="overflow-hidden rounded-2xl border border-[#F3E4DE] bg-white shadow-[0_2px_10px_rgba(120,40,30,0.05)]">
                   <RadioGroup
                     value={paymentMethodCode}
                     onValueChange={setPaymentMethodCode}
-                    className="grid gap-2.5"
+                    className="divide-y divide-[#F3E4DE] gap-0"
                   >
                     {paymentMethods.map((pm) => {
                       const isQris = pm.provider !== "CASH";
@@ -390,36 +386,37 @@ export function CheckoutView({
                       return (
                         <label
                           key={pm.code}
-                          className={`flex items-start gap-3 rounded-2xl border p-3.5 transition ${
+                          className={cn(
+                            "flex cursor-pointer items-center gap-3 px-4 py-3.5 transition",
                             disabledQris
                               ? "cursor-not-allowed opacity-50"
                               : selected
-                                ? "border-brand bg-brand-tint/30 ring-1 ring-brand"
-                                : "bg-card hover:border-foreground/30"
-                          }`}
+                                ? "bg-[#FFF8F5]"
+                                : "hover:bg-[#FFFBF9]",
+                          )}
                         >
-                          <RadioGroupItem
-                            value={pm.code}
-                            disabled={disabledQris}
-                            className="mt-0.5"
-                          />
+                          <RadioGroupItem value={pm.code} disabled={disabledQris} />
+                          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF1EC] text-[#252525]">
+                            {isQris ? (
+                              <QrCode className="size-4 text-[#252525]" />
+                            ) : (
+                              <Banknote className="size-4 text-[#16A34A]" />
+                            )}
+                          </div>
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {isQris ? (
-                                <QrCode className="size-4 text-brand" />
-                              ) : (
-                                <Banknote className="size-4 text-success" />
-                              )}
-                              <span className="text-sm font-bold">{pm.name}</span>
-                              {isQris && paymentMode === "SIMULATION" && (
-                                <Badge variant="warning" className="text-[10px]">
-                                  Mode Simulasi Dev
-                                </Badge>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-sans text-[13.5px] font-bold text-[#252525]">
+                                {isQris ? "QRIS (Midtrans)" : pm.name}
+                              </span>
+                              {isQris && (
+                                <span className="shrink-0 rounded-full bg-[#C91F28] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                                  Recommended
+                                </span>
                               )}
                             </div>
-                            {pm.description && (
-                              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                                {pm.description}
+                            {isQris && paymentMode === "SIMULATION" && (
+                              <p className="mt-0.5 text-[11px] font-medium text-amber-700">
+                                Mode Simulasi Development aktif
                               </p>
                             )}
                           </div>
@@ -427,71 +424,62 @@ export function CheckoutView({
                       );
                     })}
                   </RadioGroup>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Rincian Biaya Server */}
-            <Card>
-              <CardContent className="grid gap-2 p-4 text-sm">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-extrabold">Rincian Pembayaran</h2>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <Lock className="size-3" /> Tervalidasi Server
-                  </span>
                 </div>
+              )}
+            </section>
 
-                {quoting && !quote ? (
-                  <div className="grid gap-2 pt-2">
-                    <Skeleton className="h-5 w-full" />
-                    <Skeleton className="h-5 w-full" />
-                    <Skeleton className="h-7 w-full" />
-                  </div>
-                ) : quote ? (
-                  <>
-                    <div className="mt-1 flex justify-between text-muted-foreground">
-                      <span>Subtotal</span>
-                      <span className="tabular font-medium">{formatRupiah(quote.subtotal)}</span>
-                    </div>
-                    {quote.serviceChargeAmount > 0 && (
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>Service Charge ({quote.serviceChargePercent}%)</span>
-                        <span className="tabular font-medium">
-                          {formatRupiah(quote.serviceChargeAmount)}
-                        </span>
-                      </div>
-                    )}
-                    {quote.taxAmount > 0 && (
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>Pajak ({quote.taxPercent}%)</span>
-                        <span className="tabular font-medium">{formatRupiah(quote.taxAmount)}</span>
-                      </div>
-                    )}
-                    <div className="mt-1 flex justify-between border-t pt-2.5 text-base font-extrabold">
-                      <span>Total Pembayaran</span>
-                      <span className="tabular text-lg text-brand">
-                        {formatRupiah(quote.total)}
-                      </span>
-                    </div>
-                  </>
-                ) : null}
-              </CardContent>
-            </Card>
-
-            {/* Sticky Bottom Submit */}
-            <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 backdrop-blur-md">
-              <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 pt-3">
-                <div>
-                  <p className="text-xs text-muted-foreground">Total Tagihan</p>
-                  <p className="tabular text-lg font-extrabold text-brand">
-                    {quote ? formatRupiah(quote.total) : "..."}
-                  </p>
+            {/* Informasi Tambahan Pemesan (ringkas dan bisa dibuka bila diperlukan) */}
+            <section className="overflow-hidden rounded-2xl border border-[#F3E4DE] bg-white shadow-[0_1px_6px_rgba(120,40,30,0.04)]">
+              <button
+                type="button"
+                onClick={() => setNotesOpen((v) => !v)}
+                className="flex w-full items-center justify-between px-4 py-3 text-left"
+              >
+                <span className="font-sans text-[13.5px] font-bold text-[#252525]">
+                  Nama & Catatan Pemesan{" "}
+                  <span className="font-normal text-[#8A7671]">(Opsional)</span>
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "size-4 text-[#8A7671] transition-transform",
+                    notesOpen && "rotate-180",
+                  )}
+                />
+              </button>
+              {notesOpen && (
+                <div className="grid gap-3 border-t border-[#F3E4DE] px-4 py-3.5">
+                  <Field label="Nama Pemesan" htmlFor="cust-name">
+                    <Input
+                      id="cust-name"
+                      maxLength={100}
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="Contoh: Kak Raka"
+                      className="h-10 rounded-xl bg-[#FFF9F7]"
+                    />
+                  </Field>
+                  <Field label="Catatan Umum Pesanan" htmlFor="order-notes">
+                    <Textarea
+                      id="order-notes"
+                      rows={2}
+                      maxLength={500}
+                      value={orderNotes}
+                      onChange={(e) => setOrderNotes(e.target.value)}
+                      placeholder="Contoh: Sediakan sendok dan tisu tambahan..."
+                      className="rounded-xl bg-[#FFF9F7]"
+                    />
+                  </Field>
                 </div>
+              )}
+            </section>
 
+            {/* E. Tombol Bayar Sekarang (Sticky Bottom sesuai Screen 4) */}
+            <div className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-[#F0DFD9] bg-[#FFF9F7]">
+              <div className="mx-auto max-w-xl px-4 pt-3 sm:px-6 md:max-w-2xl">
                 <Button
                   type="submit"
                   size="lg"
-                  className="px-7"
+                  className="h-12 w-full rounded-full bg-[#C91F28] text-[15px] font-bold text-white shadow-[0_6px_18px_rgba(201,31,40,0.28)] hover:bg-[#B01921]"
                   loading={submitting}
                   disabled={
                     !restaurant.isOpen ||
@@ -501,13 +489,16 @@ export function CheckoutView({
                     paymentMethods.length === 0
                   }
                 >
-                  Buat Pesanan & Bayar
+                  <span>Bayar Sekarang</span>
+                  <ArrowRight className="size-4" />
                 </Button>
               </div>
             </div>
           </form>
         )}
       </main>
+
+      <WaveCornerDecoration />
     </div>
   );
 }

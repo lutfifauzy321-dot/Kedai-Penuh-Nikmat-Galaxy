@@ -60,7 +60,12 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("text-lg font-bold leading-tight", className)} {...props} />;
+  return (
+    <DialogPrimitive.Title
+      className={cn("font-display text-lg font-bold leading-snug tracking-[-0.015em]", className)}
+      {...props}
+    />
+  );
 }
 
 function DialogDescription({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Description>) {
@@ -72,8 +77,12 @@ function SheetContent({
   className,
   children,
   side = "right",
+  hideClose,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { side?: "right" | "left" | "bottom" }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  side?: "right" | "left" | "bottom";
+  hideClose?: boolean;
+}) {
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -91,10 +100,12 @@ function SheetContent({
         {...props}
       >
         {children}
-        <DialogPrimitive.Close className="absolute top-4 right-4 rounded-md p-1 text-muted-foreground transition hover:bg-muted">
-          <XIcon className="size-5" />
-          <span className="sr-only">Tutup</span>
-        </DialogPrimitive.Close>
+        {!hideClose && (
+          <DialogPrimitive.Close className="absolute top-3.5 right-3.5 z-20 flex size-9 items-center justify-center rounded-full bg-white/95 text-foreground shadow-sm transition hover:bg-white">
+            <XIcon className="size-4" />
+            <span className="sr-only">Tutup</span>
+          </DialogPrimitive.Close>
+        )}
       </DialogPrimitive.Content>
     </DialogPortal>
   );

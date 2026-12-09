@@ -1,24 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
-  ArrowLeft,
-  Banknote,
   Check,
-  ChefHat,
-  Clock,
+  ChevronLeft,
   CreditCard,
-  ExternalLink,
-  FlaskConical,
+  Home,
   RefreshCw,
   UtensilsCrossed,
   XCircle,
 } from "lucide-react";
-import { toast } from "sonner";
 import { useApi } from "@/hooks/use-api";
-import { apiFetch } from "@/lib/fetcher";
+import { useCart } from "@/hooks/use-cart";
 import { cn, formatDateTime, formatRupiah } from "@/lib/utils";
 import {
   ACTIVE_ORDER_STATUSES,
@@ -28,27 +23,56 @@ import {
 } from "@/lib/orders/status";
 import type { OrderDTO } from "@/types";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  ErrorState,
-  OrderStatusBadge,
-  PaymentStatusBadge,
-  Wordmark,
-} from "@/components/shared/common";
+import { ErrorState, PaymentStatusBadge } from "@/components/shared/common";
+import { OrderClocheIllustration, WaveCornerDecoration } from "./customer-chrome";
+
+function getHeadline(status: OrderStatusValue): string {
+  switch (status) {
+    case "PENDING_PAYMENT":
+      return "Menunggu Pembayaran";
+    case "PAID":
+      return "Pembayaran Berhasil!";
+    case "WAITING":
+      return "Pembayaran Berhasil!";
+    case "PROCESSING":
+      return "Sedang Diproses!";
+    case "READY":
+      return "Pesanan Siap Disajikan!";
+    case "COMPLETED":
+      return "Pesanan Selesai!";
+    case "CANCELLED":
+      return "Pesanan Dibatalkan";
+  }
+}
+
+function getSubtitle(status: OrderStatusValue): string {
+  switch (status) {
+    case "PENDING_PAYMENT":
+      return "Selesaikan pembayaran agar pesanan segera masuk ke dapur.";
+    case "PAID":
+    case "WAITING":
+      return "Pesanan kamu sedang diproses oleh tim kami.";
+    case "PROCESSING":
+      return "Tim dapur sedang menyiapkan hidangan hangat untukmu.";
+    case "READY":
+      return "Hidangan siap diantar ke meja kamu.";
+    case "COMPLETED":
+      return "Terima kasih telah bersantap di Kedai Penuh Nikmat Galaxy.";
+    case "CANCELLED":
+      return "Pesanan ini telah dibatalkan.";
+  }
+}
 
 export function OrderTrackingView({
   tableToken,
   orderId,
-  logoUrl,
 }: {
   tableToken: string;
   orderId: string;
   logoUrl?: string | null;
 }) {
-  const [busy, setBusy] = useState(false);
-
+  const { removeActiveOrder } = useCart();
   const url = `/api/customer/orders/${orderId}?tableToken=${encodeURIComponent(tableToken)}`;
   const { data, isLoading, isValidating, error, refresh, reload } = useApi<{ order: OrderDTO }>(
     url,
@@ -58,58 +82,22 @@ export function OrderTrackingView({
   const order = data?.order;
   const isActive = order ? ACTIVE_ORDER_STATUSES.includes(order.status) : true;
 
-  const handleOpenMidtrans = async () => {
-    setBusy(true);
-    try {
-      const res = await apiFetch<{ redirectUrl: string }>(
-        `/api/customer/orders/${orderId}/pay`,
-        {
-          method: "POST",
-          json: { action: "midtrans_link", tableToken },
-        },
-      );
-      window.location.href = res.redirectUrl;
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal membuka halaman pembayaran.");
-      setBusy(false);
+  // Begitu pesanan selesai atau dibatalkan, hapus dari daftar proses aktif agar tidak menjadi riwayat
+  useEffect(() => {
+    if (order && (order.status === "COMPLETED" || order.status === "CANCELLED")) {
+      removeActiveOrder(order.id);
     }
-  };
+  }, [order, removeActiveOrder]);
 
-  const handleCheckPayment = async () => {
-    setBusy(true);
-    try {
-      await apiFetch(`/api/customer/orders/${orderId}/pay`, {
-        method: "POST",
-        json: { action: "check_status", tableToken },
-      });
-      await refresh();
-      toast.success("Status pembayaran diperbarui.");
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Gagal memeriksa status pembayaran.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const currentStepIndex = order ? TRACKING_STEPS.indexOf(order.status) : -1;
 
-  const handleSimulate = async (outcome: "PAID" | "CANCELLED") => {
-    setBusy(true);
-    try {
-      await apiFetch(`/api/customer/orders/${orderId}/pay`, {
-        method: "POST",
-        json: { action: "simulate", tableToken, outcome },
-      });
-      await refresh();
-      if (outcome === "PAID") {
-        toast.success("Simulasi pembayaran berhasil! Pesanan diteruskan ke kasir.");
-      } else {
-        toast.info("Pesanan simulasi dibatalkan.");
-      }
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Simulasi gagal.");
-    } finally {
-      setBusy(false);
+  // Map timestamp pencapaian masing-masing status dari log database
+  const logTimeByStatus = new Map<string, string>();
+  if (order?.statusLogs) {
+    for (const log of order.statusLogs) {
+      logTimeByStatus.set(log.toStatus, log.createdAt);
     }
-  };
+  }
 
   if (error && !data) {
     return (
@@ -119,310 +107,305 @@ export function OrderTrackingView({
     );
   }
 
-  const currentStepIndex = order ? TRACKING_STEPS.indexOf(order.status) : -1;
+  const clocheVariant: "success" | "pending" | "cancelled" =
+    order?.status === "CANCELLED"
+      ? "cancelled"
+      : order?.status === "PENDING_PAYMENT"
+        ? "pending"
+        : "success";
+
+  // Ambil langkah timeline mulai dari PAID agar sesuai Screen 6 ketika sudah lunas
+  const displaySteps =
+    order && order.status !== "PENDING_PAYMENT"
+      ? TRACKING_STEPS.filter((s) => s !== "PENDING_PAYMENT")
+      : TRACKING_STEPS;
 
   return (
-    <div className="min-h-dvh bg-background pb-12">
-      {/* Header */}
-      <header className="sticky top-0 z-20 border-b bg-card/95 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-xl items-center justify-between px-4">
-          <Button variant="ghost" size="sm" asChild className="-ml-2">
-            <Link href={`/order/${tableToken}`}>
-              <ArrowLeft /> Menu
-            </Link>
-          </Button>
-          <Wordmark compact logoUrl={logoUrl} />
-          <Button
-            variant="ghost"
-            size="icon-sm"
+    <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-[#FFF9F7]">
+      {/* Header Screen 6 */}
+      <header className="sticky top-0 z-20 bg-[#FFF9F7]">
+        <div className="mx-auto flex h-14 max-w-xl items-center justify-between px-4 sm:px-6 md:max-w-3xl lg:max-w-4xl">
+          <Link
+            href={`/order/${tableToken}`}
+            aria-label="Kembali ke beranda menu"
+            className="flex size-10 items-center justify-center rounded-full text-[#252525] transition hover:bg-[#FDECE7]"
+          >
+            <ChevronLeft className="size-5" />
+          </Link>
+          <h1 className="font-sans text-[17px] font-extrabold tracking-tight text-[#252525]">
+            Lacak Pesanan
+          </h1>
+          <button
+            type="button"
             onClick={refresh}
             disabled={isValidating}
-            aria-label="Segarkan status"
+            aria-label="Segarkan status pesanan"
+            className="flex size-10 items-center justify-center rounded-full text-[#252525] transition hover:bg-[#FDECE7]"
           >
             <RefreshCw className={cn("size-4", isValidating && "animate-spin")} />
-          </Button>
+          </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-xl px-4 pt-5">
+      <main className="relative z-10 mx-auto w-full max-w-xl flex-1 px-4 pt-2 pb-28 sm:px-6 sm:pb-32 md:max-w-3xl lg:max-w-4xl">
         {isLoading || !order ? (
           <div className="grid gap-4">
-            <Skeleton className="h-40 w-full rounded-2xl" />
-            <Skeleton className="h-56 w-full rounded-2xl" />
-            <Skeleton className="h-48 w-full rounded-2xl" />
+            <Skeleton className="h-36 w-full rounded-3xl" />
+            <Skeleton className="h-24 w-full rounded-2xl" />
+            <Skeleton className="h-64 w-full rounded-2xl" />
           </div>
         ) : (
-          <div className="grid gap-4">
-            {/* Hero Status Card */}
-            <Card className="overflow-hidden border-brand/20">
-              <div className="bg-brand px-5 py-4 text-white">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-white/80">Nomor Pesanan</span>
-                  <Badge className="bg-white text-brand">{order.tableName}</Badge>
+          <div className="grid gap-5">
+            {/* Hero Ilustrasi Tudung Saji + Judul Status (Screen 6) */}
+            <section className="pt-1 text-center">
+              <OrderClocheIllustration variant={clocheVariant} />
+
+              <h2 className="mt-2 font-sans text-[22px] font-extrabold tracking-tight text-[#252525] sm:text-2xl">
+                {getHeadline(order.status)}
+              </h2>
+              <p className="mt-1 text-[13px] text-[#777777] sm:text-sm">{getSubtitle(order.status)}</p>
+
+              {isActive && (
+                <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-[#ECFDF5] px-3 py-1 text-[11px] font-semibold text-[#16A34A]">
+                  <span className="size-1.5 animate-pulse rounded-full bg-[#16A34A]" />
+                  Status diperbarui otomatis
+                </span>
+              )}
+            </section>
+
+            {/* Split Info Card: No. Pesanan | Meja (Screen 6) */}
+            <section className="mx-auto w-full max-w-2xl overflow-hidden rounded-2xl border border-[#F3E4DE] bg-white shadow-[0_2px_10px_rgba(120,40,30,0.05)]">
+              <div className="grid grid-cols-[1.5fr_1fr] divide-x divide-[#F0DFD9] py-4 text-center">
+                <div className="min-w-0 px-3">
+                  <p className="text-[11.5px] font-medium text-[#8A7671]">No. Pesanan</p>
+                  <p className="mt-0.5 break-all font-sans text-[14px] font-extrabold text-[#252525] sm:text-base">
+                    #{order.orderNumber}
+                  </p>
                 </div>
-                <div className="mt-1 flex items-baseline justify-between gap-2">
-                  <h1 className="text-2xl font-extrabold tracking-tight">{order.orderNumber}</h1>
-                  {isActive && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-white/85">
-                      <span className="size-2 animate-pulse rounded-full bg-emerald-300" />
-                      Live Update
-                    </span>
-                  )}
+                <div className="px-3">
+                  <p className="text-[11.5px] font-medium text-[#8A7671]">Meja</p>
+                  <p className="mt-0.5 font-sans text-[16px] font-extrabold text-[#252525]">
+                    {order.tableNumber || order.tableName}
+                  </p>
                 </div>
               </div>
-
-              <CardContent className="p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <OrderStatusBadge status={order.status} className="px-3 py-1 text-xs" />
-                  <span className="text-xs text-muted-foreground">
-                    {formatDateTime(order.createdAt)} WIB
+              {order.payment && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F3E4DE] bg-[#FFFBF9] px-4 py-2 text-[11.5px]">
+                  <span className="text-[#777777]">
+                    {formatDateTime(order.createdAt)} WIB · {order.paymentMethod.name}
                   </span>
+                  <PaymentStatusBadge
+                    status={order.payment.status}
+                    simulated={order.payment.isSimulated}
+                  />
                 </div>
-                <p className="mt-2.5 text-sm font-medium text-foreground/90">
-                  {ORDER_STATUS_META[order.status].description}
-                </p>
+              )}
+            </section>
 
-                {order.cancelReason && (
-                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-destructive">
-                    <XCircle className="mt-0.5 size-4 shrink-0" />
-                    <span>Alasan: {order.cancelReason}</span>
-                  </div>
-                )}
+            {/* Tombol Lanjutkan Pembayaran jika masih PENDING_PAYMENT */}
+            {order.status === "PENDING_PAYMENT" && (
+              <div className="mx-auto w-full max-w-2xl">
+                <Button
+                  size="lg"
+                  className="h-12 w-full rounded-full bg-[#C91F28] font-bold text-white hover:bg-[#B01921]"
+                  asChild
+                >
+                  <Link href={`/order/${tableToken}/payment/${order.id}`}>
+                    <CreditCard className="size-4" />
+                    Lanjutkan ke Pembayaran ({formatRupiah(order.total)})
+                  </Link>
+                </Button>
+              </div>
+            )}
 
-                {/* Progress Stepper */}
-                {order.status !== "CANCELLED" && (
-                  <ol className="mt-5 grid gap-2.5 border-t pt-4">
-                    {TRACKING_STEPS.map((step, idx) => {
-                      const done = currentStepIndex > idx || order.status === "COMPLETED";
-                      const current = order.status === step && order.status !== "COMPLETED";
+            {/* Alasan Pembatalan bila CANCELLED */}
+            {order.cancelReason && (
+              <div className="mx-auto flex w-full max-w-2xl items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50 p-4 text-xs text-destructive">
+                <XCircle className="mt-0.5 size-4 shrink-0" />
+                <div>
+                  <p className="font-bold">Pesanan Dibatalkan</p>
+                  <p className="mt-0.5">{order.cancelReason}</p>
+                </div>
+              </div>
+            )}
+
+            {/* Grid Responsif: 1 kolom di Mobile, 2 kolom seimbang di iPad & Desktop */}
+            <div className="grid gap-5 md:grid-cols-[0.95fr_1.05fr] md:items-start md:gap-6">
+              {/* Vertical Timeline */}
+              {order.status !== "CANCELLED" && (
+                <section className="px-2 py-1 md:rounded-2xl md:border md:border-[#F3E4DE] md:bg-white md:p-5 md:shadow-[0_2px_10px_rgba(120,40,30,0.05)]">
+                  <ol className="relative space-y-5">
+                    {displaySteps.map((step, idx) => {
+                      const globalIdx = TRACKING_STEPS.indexOf(step);
+                      // Saat status PAID, tampilkan "Pembayaran Berhasil" sebagai centang hijau
+                      // dan "Menunggu Diproses" sebagai tahap aktif merah (persis Screen 6)
+                      const effectiveStepIndex =
+                        order.status === "PAID" ? TRACKING_STEPS.indexOf("WAITING") : currentStepIndex;
+                      const isCompleted =
+                        effectiveStepIndex > globalIdx || order.status === "COMPLETED";
+                      const isCurrent =
+                        effectiveStepIndex === globalIdx && order.status !== "COMPLETED";
+                      const isLast = idx === displaySteps.length - 1;
+                      const stepTime = logTimeByStatus.get(step);
+
                       return (
-                        <li key={step} className="flex items-center gap-3 text-xs">
+                        <li key={step} className="relative flex items-start gap-3.5">
+                          {/* Garis Vertikal Penghubung */}
+                          {!isLast && (
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "absolute top-6 left-[11px] h-[calc(100%+12px)] w-[2px]",
+                                isCompleted ? "bg-[#22A055]/35" : "bg-[#E5D7D1]",
+                              )}
+                            />
+                          )}
+
+                          {/* Indikator Bulat Status (Hijau selesai, Merah aktif, Abu belum) */}
                           <span
                             className={cn(
-                              "flex size-6 shrink-0 items-center justify-center rounded-full font-extrabold",
-                              done
-                                ? "bg-success text-white"
-                                : current
-                                  ? "bg-brand text-white ring-4 ring-brand-tint"
-                                  : "bg-muted text-muted-foreground",
+                              "relative z-10 flex size-6 shrink-0 items-center justify-center rounded-full",
+                              isCompleted
+                                ? "bg-[#22A055] text-white"
+                                : isCurrent
+                                  ? "bg-[#C91F28] text-white ring-4 ring-[#FDECE7]"
+                                  : "bg-[#D8CECA] text-white",
                             )}
                           >
-                            {done ? <Check className="size-3.5" /> : idx + 1}
+                            <Check className="size-3.5" strokeWidth={3} />
                           </span>
-                          <span
-                            className={cn(
-                              "font-semibold",
-                              current
-                                ? "text-brand font-extrabold"
-                                : done
-                                  ? "text-foreground"
-                                  : "text-muted-foreground",
+
+                          <div className="min-w-0 flex-1 pt-0.5">
+                            <p
+                              className={cn(
+                                "font-sans text-[14px] leading-snug",
+                                isCompleted || isCurrent
+                                  ? "font-bold text-[#252525]"
+                                  : "font-semibold text-[#8A7A75]",
+                              )}
+                            >
+                              {ORDER_STATUS_META[step as OrderStatusValue].label}
+                            </p>
+                            {stepTime && (isCompleted || isCurrent) && (
+                              <p className="tabular-nums mt-0.5 text-[11.5px] text-[#8A7671]">
+                                {formatDateTime(stepTime)}
+                              </p>
                             )}
-                          >
-                            {ORDER_STATUS_META[step as OrderStatusValue].label}
-                          </span>
+                            {isCurrent && (
+                              <p className="mt-0.5 text-xs leading-relaxed text-[#6E5C58]">
+                                {ORDER_STATUS_META[step as OrderStatusValue].description}
+                              </p>
+                            )}
+                          </div>
                         </li>
                       );
                     })}
                   </ol>
-                )}
-              </CardContent>
-            </Card>
+                </section>
+              )}
 
-            {/* Panel Aksi Pembayaran bila masih PENDING_PAYMENT */}
-            {order.status === "PENDING_PAYMENT" && order.payment && (
-              <>
-                {order.payment.provider === "MIDTRANS" && (
-                  <Card className="border-brand/30">
-                    <CardContent className="grid gap-3 p-5">
-                      <div className="flex items-center gap-2 text-sm font-extrabold">
-                        <CreditCard className="size-4 text-brand" />
-                        <span>Selesaikan Pembayaran QRIS</span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        Klik tombol di bawah untuk membuka halaman pembayaran Midtrans. Pesanan akan
-                        otomatis masuk ke kasir begitu pembayaran terverifikasi oleh server.
+              {/* Rincian Pesanan */}
+              <section
+                className={cn(
+                  "rounded-2xl border border-[#F3E4DE] bg-white p-4 shadow-[0_2px_10px_rgba(120,40,30,0.05)] sm:p-5",
+                  order.status === "CANCELLED" && "md:col-span-2 md:mx-auto md:w-full md:max-w-2xl",
+                )}
+              >
+              <h3 className="mb-2.5 flex items-center gap-2 font-sans text-sm font-extrabold text-[#252525]">
+                <UtensilsCrossed className="size-4 text-[#C91F28]" />
+                Daftar Pesanan ({order.itemCount} item)
+              </h3>
+
+              {order.payment?.isSimulated && (
+                <div className="mb-3 flex items-center gap-2 rounded-xl border border-dashed border-amber-300 bg-warning-soft/60 px-3 py-2 text-[11px] font-medium text-warning">
+                  <AlertTriangle className="size-3.5 shrink-0" />
+                  <span>Transaksi mode simulasi development, bukan pembayaran nyata.</span>
+                </div>
+              )}
+
+              <div className="divide-y divide-[#F3E4DE]">
+                {order.items.map((it) => (
+                  <div key={it.id} className="flex items-start justify-between gap-3 py-2.5 text-[13px]">
+                    <div>
+                      <p className="font-bold text-[#252525]">
+                        <span className="tabular-nums mr-1.5 inline-flex size-5 items-center justify-center rounded-md bg-[#FDECE7] text-[11px] font-bold text-[#C91F28]">
+                          {it.quantity}
+                        </span>
+                        {it.name}
+                        {it.variantName ? ` (${it.variantName})` : ""}
                       </p>
-                      {order.payment.expiresAt && (
-                        <p className="flex items-center gap-1.5 text-xs font-semibold text-warning">
-                          <Clock className="size-3.5" /> Batas pembayaran:{" "}
-                          {formatDateTime(order.payment.expiresAt)} WIB
+                      {it.addons.length > 0 && (
+                        <p className="mt-0.5 text-[11.5px] text-[#777777]">
+                          + {it.addons.map((a) => a.name).join(", ")}
                         </p>
                       )}
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <Button
-                          className="flex-1"
-                          loading={busy}
-                          onClick={handleOpenMidtrans}
-                        >
-                          Bayar Sekarang ({formatRupiah(order.total)}){" "}
-                          <ExternalLink className="size-4" />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          disabled={busy}
-                          onClick={handleCheckPayment}
-                        >
-                          <RefreshCw /> Cek Status Bayar
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {order.payment.provider === "SIMULATION" && order.payment.isSimulated && (
-                  <Card className="border-2 border-dashed border-amber-400 bg-warning-soft/50">
-                    <CardContent className="grid gap-3 p-5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-sm font-extrabold text-warning">
-                          <FlaskConical className="size-4" />
-                          <span>SIMULASI PEMBAYARAN (DEVELOPMENT)</span>
-                        </div>
-                        <Badge variant="warning">BUKAN TRANSAKSI NYATA</Badge>
-                      </div>
-                      <p className="text-xs leading-relaxed text-foreground/80">
-                        Kredensial Midtrans Sandbox belum diatur di <code>.env</code>. Gunakan tombol
-                        di bawah untuk menyimulasikan callback verifikasi pembayaran QRIS agar pesanan
-                        masuk ke Dashboard Kasir.
-                      </p>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <Button
-                          variant="success"
-                          className="flex-1"
-                          loading={busy}
-                          onClick={() => handleSimulate("PAID")}
-                        >
-                          <Check /> Simulasikan Bayar Berhasil
-                        </Button>
-                        <Button
-                          variant="outline"
-                          className="text-destructive"
-                          disabled={busy}
-                          onClick={() => handleSimulate("CANCELLED")}
-                        >
-                          Batalkan Simulasi
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {order.payment.provider === "CASH" && (
-                  <Card className="border-emerald-300 bg-success-soft/40">
-                    <CardContent className="grid gap-2 p-5">
-                      <div className="flex items-center gap-2 text-sm font-extrabold text-success">
-                        <Banknote className="size-4" />
-                        <span>Menunggu Pembayaran Tunai di Kasir</span>
-                      </div>
-                      <p className="text-xs leading-relaxed text-foreground/80">
-                        Silakan tunjukkan nomor pesanan{" "}
-                        <strong className="font-extrabold">{order.orderNumber}</strong> ({order.tableName})
-                        dan lakukan pembayaran tunai sebesar{" "}
-                        <strong className="font-extrabold">{formatRupiah(order.total)}</strong> di meja
-                        kasir agar pesanan segera diproses dapur.
-                      </p>
-                    </CardContent>
-                  </Card>
-                )}
-              </>
-            )}
-
-            {/* Rincian Daftar Pesanan */}
-            <Card>
-              <CardContent className="p-5">
-                <div className="mb-3 flex items-center justify-between">
-                  <h2 className="flex items-center gap-1.5 text-sm font-extrabold">
-                    <UtensilsCrossed className="size-4 text-brand" /> Daftar Pesanan ({order.itemCount} item)
-                  </h2>
-                  {order.payment && (
-                    <PaymentStatusBadge
-                      status={order.payment.status}
-                      simulated={order.payment.isSimulated}
-                    />
-                  )}
-                </div>
-
-                {order.payment?.isSimulated && (
-                  <div className="mb-3 flex items-center gap-2 rounded-lg border border-dashed border-amber-300 bg-warning-soft/60 px-3 py-2 text-[11px] font-medium text-warning">
-                    <AlertTriangle className="size-3.5 shrink-0" />
-                    <span>Transaksi ini merupakan simulasi development, bukan pembayaran sungguhan.</span>
-                  </div>
-                )}
-
-                <div className="divide-y">
-                  {order.items.map((it) => (
-                    <div key={it.id} className="flex items-start justify-between gap-3 py-3 text-sm">
-                      <div>
-                        <div className="font-bold">
-                          <span className="mr-1.5 inline-flex size-5 items-center justify-center rounded bg-brand-tint text-xs font-extrabold text-brand">
-                            {it.quantity}
-                          </span>
-                          {it.name}
-                        </div>
-                        {it.variantName && (
-                          <p className="mt-0.5 text-xs font-medium text-brand">{it.variantName}</p>
-                        )}
-                        {it.addons.length > 0 && (
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            + {it.addons.map((a) => a.name).join(", ")}
-                          </p>
-                        )}
-                        {it.notes && (
-                          <p className="mt-0.5 text-xs italic text-muted-foreground">
-                            Catatan: {it.notes}
-                          </p>
-                        )}
-                      </div>
-                      <span className="tabular shrink-0 font-bold">
-                        {formatRupiah(it.lineTotal)}
-                      </span>
+                      {it.notes && (
+                        <p className="mt-0.5 text-[11.5px] italic text-[#777777]">
+                          Catatan: {it.notes}
+                        </p>
+                      )}
                     </div>
-                  ))}
-                </div>
+                    <span className="tabular-nums shrink-0 font-bold text-[#252525]">
+                      {formatRupiah(it.lineTotal)}
+                    </span>
+                  </div>
+                ))}
+              </div>
 
-                {order.notes && (
-                  <p className="mt-2 rounded-lg bg-muted p-2.5 text-xs text-muted-foreground">
-                    <strong>Catatan pesanan:</strong> {order.notes}
-                  </p>
+              {order.notes && (
+                <p className="mt-2 rounded-xl bg-[#FFF5F1] px-3 py-2 text-xs text-[#6E5C58]">
+                  <strong className="text-[#252525]">Catatan pesanan:</strong> {order.notes}
+                </p>
+              )}
+
+              <div className="mt-3 grid gap-1 border-t border-[#F0DFD9] pt-3 text-xs">
+                <div className="flex justify-between text-[#777777]">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums font-semibold text-[#252525]">
+                    {formatRupiah(order.subtotal)}
+                  </span>
+                </div>
+                {order.serviceChargeAmount > 0 && (
+                  <div className="flex justify-between text-[#777777]">
+                    <span>Service Charge ({order.serviceChargePercent}%)</span>
+                    <span className="tabular-nums font-semibold text-[#252525]">
+                      {formatRupiah(order.serviceChargeAmount)}
+                    </span>
+                  </div>
                 )}
-
-                <div className="mt-3 grid gap-1.5 border-t pt-3 text-sm">
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Metode Pembayaran</span>
-                    <span className="font-medium text-foreground">{order.paymentMethod.name}</span>
+                {order.taxAmount > 0 && (
+                  <div className="flex justify-between text-[#777777]">
+                    <span>Pajak ({order.taxPercent}%)</span>
+                    <span className="tabular-nums font-semibold text-[#252525]">
+                      {formatRupiah(order.taxAmount)}
+                    </span>
                   </div>
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>Subtotal</span>
-                    <span className="tabular">{formatRupiah(order.subtotal)}</span>
-                  </div>
-                  {order.serviceChargeAmount > 0 && (
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Service Charge ({order.serviceChargePercent}%)</span>
-                      <span className="tabular">{formatRupiah(order.serviceChargeAmount)}</span>
-                    </div>
-                  )}
-                  {order.taxAmount > 0 && (
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>Pajak ({order.taxPercent}%)</span>
-                      <span className="tabular">{formatRupiah(order.taxAmount)}</span>
-                    </div>
-                  )}
-                  <div className="mt-1 flex justify-between border-t pt-2 text-base font-extrabold">
-                    <span>Total Pembayaran</span>
-                    <span className="tabular text-brand">{formatRupiah(order.total)}</span>
-                  </div>
+                )}
+                <div className="mt-1 flex items-baseline justify-between border-t border-[#F0DFD9] pt-2 text-sm font-extrabold text-[#252525]">
+                  <span>Total Pembayaran</span>
+                  <span className="tabular-nums text-base text-[#C91F28]">
+                    {formatRupiah(order.total)}
+                  </span>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+              </section>
+            </div>
 
-            <Button variant="outline" size="lg" asChild className="w-full">
-              <Link href={`/order/${tableToken}`}>
-                <ChefHat /> Pesan Menu Tambahan di {order.tableName}
+            {/* CTA Kembali ke Beranda (Screen 6: white pill + red home icon + warm border) */}
+            <div className="mx-auto w-full max-w-md">
+              <Link
+                href={`/order/${tableToken}`}
+                className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-[#E5CEC6] bg-white font-sans text-sm font-bold text-[#252525] shadow-[0_2px_8px_rgba(120,40,30,0.05)] transition hover:border-[#C91F28] hover:bg-[#FFF5F1]"
+              >
+                <Home className="size-4 text-[#C91F28]" />
+                <span>Kembali ke Beranda</span>
               </Link>
-            </Button>
+            </div>
           </div>
         )}
       </main>
+
+      <WaveCornerDecoration />
     </div>
   );
 }

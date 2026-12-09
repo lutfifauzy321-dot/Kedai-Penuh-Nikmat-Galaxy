@@ -11,7 +11,7 @@ export default async function AdminPanelLayout({ children }: { children: React.R
   ]);
 
   return (
-    <AdminShell user={user} logoUrl={settings.logoUrl}>
+    <AdminShell user={user} logoUrl={settings.logoUrl} initialIsOpen={settings.isOpen}>
       {children}
     </AdminShell>
   );

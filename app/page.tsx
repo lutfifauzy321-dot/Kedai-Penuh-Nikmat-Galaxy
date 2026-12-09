@@ -44,18 +44,18 @@ export default async function HomePage() {
         <section className="rounded-3xl border bg-card p-6 shadow-xs sm:p-10">
           <div className="grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
             <div>
-              <Badge variant="brand" className="mb-4 px-3 py-1">
+              <Badge variant="brand" className="mb-4 px-3 py-1 font-semibold">
                 <QrCode className="size-3.5" /> Pemesanan Mandiri via QR Meja
               </Badge>
-              <h1 className="text-3xl leading-tight font-extrabold tracking-tight text-foreground sm:text-4xl">
+              <h1 className="font-display text-3xl leading-[1.15] font-extrabold tracking-[-0.02em] text-brand sm:text-4xl">
                 {settings.restaurantName}
               </h1>
-              <p className="mt-3 text-base leading-relaxed text-muted-foreground">
+              <p className="mt-3 font-sans text-base font-normal leading-relaxed text-foreground/85">
                 {settings.tagline ||
                   "Duduk santai di meja Anda, pindai kode QR yang tersedia, pilih hidangan favorit, dan bayar praktis tanpa perlu antre di kasir."}
               </p>
 
-              <div className="mt-6 grid gap-2.5 text-sm text-muted-foreground">
+              <div className="mt-6 grid gap-2.5 font-sans text-sm font-normal leading-relaxed text-foreground/80">
                 {settings.address && (
                   <div className="flex items-start gap-2.5">
                     <MapPin className="mt-0.5 size-4 shrink-0 text-brand" />
@@ -79,7 +79,9 @@ export default async function HomePage() {
 
             {/* Cara Pesan */}
             <div className="rounded-2xl border bg-background p-5">
-              <h2 className="text-sm font-bold tracking-wider text-brand uppercase">Cara Memesan di Meja</h2>
+              <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-brand">
+                Cara Memesan di Meja
+              </h2>
               <ol className="mt-4 grid gap-3.5 text-sm">
                 {[
                   { step: "1", title: "Scan QR Code di Meja", desc: "Buka kamera atau pemindai QR di smartphone Anda." },
@@ -88,12 +90,12 @@ export default async function HomePage() {
                   { step: "4", title: "Pantau Status Pesanan", desc: "Tunggu di meja hingga hidangan siap diantar." },
                 ].map((item) => (
                   <li key={item.step} className="flex items-start gap-3">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-white">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand text-xs font-bold text-[#FFF6F6]">
                       {item.step}
                     </span>
                     <div>
                       <p className="font-semibold text-foreground">{item.title}</p>
-                      <p className="text-xs text-muted-foreground">{item.desc}</p>
+                      <p className="font-normal leading-relaxed text-muted-foreground">{item.desc}</p>
                     </div>
                   </li>
                 ))}
@@ -107,8 +109,10 @@ export default async function HomePage() {
           <section className="mt-8">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-lg font-extrabold">Pintasan Simulasi Scan QR Meja</h2>
-                <p className="text-xs text-muted-foreground">
+                <h2 className="font-display text-xl font-bold tracking-[-0.02em] text-brand">
+                  Pintasan Simulasi Scan QR Meja
+                </h2>
+                <p className="text-xs font-normal leading-relaxed text-muted-foreground">
                   Hanya tampil pada lingkungan development untuk menguji alur pelanggan per meja.
                 </p>
               </div>
@@ -174,10 +178,18 @@ export default async function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t py-6 text-center text-xs text-muted-foreground">
-        <div className="mx-auto flex max-w-5xl items-center justify-center gap-2 px-4">
-          <Store className="size-3.5 text-brand" />
-          <span>© {new Date().getFullYear()} {settings.restaurantName}</span>
+      <footer className="bg-brand py-8 text-[#FFF6F6]">
+        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-center sm:flex-row sm:px-6 sm:text-left">
+          <div className="flex items-center gap-2.5">
+            <Store className="size-4 shrink-0 text-[#FFF6F6]" />
+            <span className="font-display text-base font-bold tracking-[-0.01em]">
+              {settings.restaurantName}
+            </span>
+          </div>
+          <div className="text-xs font-normal leading-relaxed text-[#FFF6F6]/90">
+            {settings.address ? `${settings.address} · ` : ""}
+            Buka {settings.openTime} - {settings.closeTime} WIB
+          </div>
         </div>
       </footer>
     </div>

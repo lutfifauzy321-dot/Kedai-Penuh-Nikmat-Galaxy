@@ -11,14 +11,17 @@ import type { Role } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Wordmark } from "@/components/shared/common";
+import { RestaurantOpenToggle } from "@/components/shared/restaurant-open-toggle";
 
 export function CashierShell({
   user,
   logoUrl,
+  initialIsOpen,
   children,
 }: {
   user: { name: string; email: string; role: Role };
   logoUrl?: string | null;
+  initialIsOpen: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -80,6 +83,10 @@ export function CashierShell({
           </div>
 
           <div className="flex items-center gap-2">
+            <RestaurantOpenToggle
+              initialIsOpen={initialIsOpen}
+              endpoint="/api/cashier/restaurant-status"
+            />
             {user.role === "ADMIN" && (
               <Button variant="outline" size="sm" asChild className="hidden md:inline-flex">
                 <Link href="/admin">

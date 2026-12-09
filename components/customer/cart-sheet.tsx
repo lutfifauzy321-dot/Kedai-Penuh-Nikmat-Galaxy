@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
+import { ArrowRight, CreditCard, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { formatRupiah } from "@/lib/utils";
 import { useCart } from "@/hooks/use-cart";
 import { Button } from "@/components/ui/button";
@@ -35,12 +35,14 @@ export function CartSheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="bottom"
-        className="mx-auto flex max-h-[90dvh] max-w-lg flex-col p-0 sm:bottom-6 sm:rounded-3xl sm:border"
+        className="mx-auto flex max-h-[90dvh] max-w-lg flex-col bg-[#FFF9F7] p-0 sm:bottom-6 sm:rounded-3xl sm:border sm:border-[#F3E4DE]"
       >
-        <div className="flex items-center justify-between border-b px-5 py-4 pr-12">
+        <div className="flex items-center justify-between border-b border-[#F0DFD9] bg-[#FFF9F7] px-5 py-4 pr-14">
           <div>
-            <DialogTitle className="text-lg font-extrabold">Keranjang Pesanan</DialogTitle>
-            <p className="text-xs text-muted-foreground">
+            <DialogTitle className="font-sans text-lg font-extrabold text-[#252525]">
+              Keranjang
+            </DialogTitle>
+            <p className="text-xs text-[#777777]">
               {tableName} · {totalItems} item dipilih
             </p>
           </div>
@@ -48,9 +50,10 @@ export function CartSheet({
             <button
               type="button"
               onClick={clearCart}
-              className="text-xs font-semibold text-destructive hover:underline"
+              aria-label="Kosongkan keranjang"
+              className="flex size-9 items-center justify-center rounded-full bg-[#FDECE7] text-[#C91F28] transition hover:bg-[#C91F28] hover:text-white"
             >
-              Kosongkan
+              <Trash2 className="size-4" />
             </button>
           )}
         </div>
@@ -59,78 +62,82 @@ export function CartSheet({
           <EmptyState
             icon={ShoppingBag}
             title="Keranjang masih kosong"
-            description="Pilih makanan atau minuman favorit Anda dari daftar menu."
+            description="Pilih makanan atau minuman favorit kamu dari daftar menu."
             action={
-              <Button variant="outline" onClick={() => onOpenChange(false)}>
+              <Button
+                variant="outline"
+                className="rounded-full border-[#EFE0DA]"
+                onClick={() => onOpenChange(false)}
+              >
                 Lihat Menu
               </Button>
             }
           />
         ) : (
           <>
-            <div className="flex-1 divide-y overflow-y-auto px-5">
+            <div className="flex-1 space-y-3 overflow-y-auto bg-[#FFF9F7] p-4">
               {items.map((it) => {
                 const addonSum = it.addons.reduce((s, a) => s + a.price, 0);
                 const lineTotal = (it.unitPrice + addonSum) * it.quantity;
                 return (
-                  <div key={it.key} className="flex gap-3 py-4">
+                  <div
+                    key={it.key}
+                    className="flex gap-3 rounded-2xl border border-[#F3E4DE] bg-white p-3 shadow-[0_2px_8px_rgba(120,40,30,0.05)]"
+                  >
                     <MenuImage
                       src={it.imageUrl}
                       alt={it.menuName}
-                      className="size-16 shrink-0 rounded-xl border"
+                      className="size-16 shrink-0 rounded-xl bg-[#FFF1EC]"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <h4 className="text-sm leading-snug font-bold">{it.menuName}</h4>
-                        <button
-                          type="button"
-                          onClick={() => removeItem(it.key)}
-                          className="rounded p-1 text-muted-foreground hover:bg-red-50 hover:text-destructive"
-                          aria-label={`Hapus ${it.menuName}`}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </div>
-
-                      {it.variantName && (
-                        <p className="text-xs font-medium text-brand">{it.variantName}</p>
-                      )}
+                      <h4 className="font-sans text-[13.5px] leading-snug font-bold text-[#252525]">
+                        {it.menuName}
+                        {it.variantName ? ` (${it.variantName})` : ""}
+                      </h4>
                       {it.addons.length > 0 && (
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-[11.5px] text-[#777777]">
                           + {it.addons.map((a) => a.name).join(", ")}
                         </p>
                       )}
                       {it.notes && (
-                        <p className="mt-0.5 text-xs italic text-muted-foreground">
+                        <p className="mt-0.5 text-[11.5px] italic text-[#777777]">
                           &ldquo;{it.notes}&rdquo;
                         </p>
                       )}
+                      <p className="tabular-nums mt-0.5 font-sans text-sm font-extrabold text-[#C91F28]">
+                        {formatRupiah(lineTotal)}
+                      </p>
 
-                      <div className="mt-2.5 flex items-center justify-between">
-                        <span className="tabular text-sm font-extrabold">
-                          {formatRupiah(lineTotal)}
-                        </span>
-                        <div className="flex items-center rounded-lg border bg-background p-0.5">
+                      <div className="mt-2 flex items-center justify-between">
+                        <div className="inline-flex items-center gap-2 rounded-full border border-[#EFE0DA] bg-[#FAF5F3] px-1.5 py-0.5">
                           <button
                             type="button"
                             onClick={() => updateQuantity(it.key, it.quantity - 1)}
-                            className="flex size-7 items-center justify-center rounded-md hover:bg-card"
+                            className="flex size-6 items-center justify-center rounded-full bg-white text-[#252525] shadow-xs"
                             aria-label="Kurangi"
                           >
-                            <Minus className="size-3.5" />
+                            <Minus className="size-3" />
                           </button>
-                          <span className="tabular w-7 text-center text-xs font-extrabold">
+                          <span className="tabular-nums min-w-4 text-center text-xs font-bold">
                             {it.quantity}
                           </span>
                           <button
                             type="button"
                             onClick={() => updateQuantity(it.key, it.quantity + 1)}
-                            className="flex size-7 items-center justify-center rounded-md hover:bg-card"
+                            className="flex size-6 items-center justify-center rounded-full bg-white text-[#252525] shadow-xs"
                             aria-label="Tambah"
                           >
-                            <Plus className="size-3.5" />
+                            <Plus className="size-3" />
                           </button>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => removeItem(it.key)}
+                          className="flex size-7 items-center justify-center rounded-full text-[#8B7A76] hover:bg-[#FDECE7] hover:text-[#C91F28]"
+                          aria-label={`Hapus ${it.menuName}`}
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -138,45 +145,55 @@ export function CartSheet({
               })}
             </div>
 
-            {/* Ringkasan & Tombol Checkout */}
-            <div className="pb-safe border-t bg-background/80 px-5 pt-4">
+            <div className="pb-safe border-t border-[#F0DFD9] bg-white px-5 pt-3.5">
               <div className="mb-3 grid gap-1 text-xs">
-                <div className="flex justify-between text-muted-foreground">
+                <div className="flex justify-between text-[#5E4E4B]">
                   <span>Subtotal</span>
-                  <span className="tabular font-medium">{formatRupiah(estimatedSubtotal)}</span>
+                  <span className="tabular-nums font-semibold text-[#252525]">
+                    {formatRupiah(estimatedSubtotal)}
+                  </span>
                 </div>
                 {estimatedService > 0 && (
-                  <div className="flex justify-between text-muted-foreground">
+                  <div className="flex justify-between text-[#5E4E4B]">
                     <span>Service Charge ({serviceChargePercent}%)</span>
-                    <span className="tabular font-medium">{formatRupiah(estimatedService)}</span>
+                    <span className="tabular-nums font-semibold text-[#252525]">
+                      {formatRupiah(estimatedService)}
+                    </span>
                   </div>
                 )}
                 {estimatedTax > 0 && (
-                  <div className="flex justify-between text-muted-foreground">
+                  <div className="flex justify-between text-[#5E4E4B]">
                     <span>Pajak ({taxPercent}%)</span>
-                    <span className="tabular font-medium">{formatRupiah(estimatedTax)}</span>
+                    <span className="tabular-nums font-semibold text-[#252525]">
+                      {formatRupiah(estimatedTax)}
+                    </span>
                   </div>
                 )}
-                <div className="mt-1 flex justify-between border-t pt-2 text-base font-extrabold text-foreground">
-                  <span>Estimasi Total</span>
-                  <span className="tabular text-brand">{formatRupiah(estimatedTotal)}</span>
+                <div className="mt-1 flex items-baseline justify-between border-t border-[#EFE0DA] pt-2 text-base font-extrabold text-[#252525]">
+                  <span>Total</span>
+                  <span className="tabular-nums text-xl text-[#C91F28]">
+                    {formatRupiah(estimatedTotal)}
+                  </span>
                 </div>
               </div>
 
               {restaurantOpen ? (
-                <Button size="lg" className="w-full justify-between" asChild>
+                <Button
+                  size="lg"
+                  className="h-12 w-full rounded-full bg-[#C91F28] font-bold text-white shadow-[0_4px_14px_rgba(201,31,40,0.28)] hover:bg-[#B01921]"
+                  asChild
+                >
                   <Link
                     href={`/order/${tableToken}/checkout`}
                     onClick={() => onOpenChange(false)}
                   >
-                    <span>Lanjut ke Checkout</span>
-                    <span className="inline-flex items-center gap-1 font-extrabold">
-                      {formatRupiah(estimatedTotal)} <ArrowRight className="size-4" />
-                    </span>
+                    <CreditCard className="size-4" />
+                    <span>Checkout</span>
+                    <ArrowRight className="size-4" />
                   </Link>
                 </Button>
               ) : (
-                <Button size="lg" className="w-full" disabled>
+                <Button size="lg" className="h-12 w-full rounded-full" disabled>
                   Restoran Sedang Tutup
                 </Button>
               )}

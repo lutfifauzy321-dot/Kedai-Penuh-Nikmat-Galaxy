@@ -17,6 +17,7 @@ export function serializeAdminMenu(
     slug: m.slug,
     description: m.description,
     price: toNumber(m.price),
+    stock: m.stock,
     imageUrl: m.imageUrl,
     categoryId: m.categoryId,
     categoryName: m.category.name,

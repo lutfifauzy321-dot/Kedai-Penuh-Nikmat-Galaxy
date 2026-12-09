@@ -21,6 +21,8 @@ import { cn, getInitials } from "@/lib/utils";
 import { apiFetch } from "@/lib/fetcher";
 import { Wordmark } from "@/components/shared/common";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/controls";
+import { ConfirmDialog } from "@/components/ui/alert-dialog";
 import { Dialog, DialogTitle, SheetContent } from "@/components/ui/dialog";
 
 const NAV_ITEMS = [
@@ -37,16 +39,51 @@ const NAV_ITEMS = [
 export function AdminShell({
   user,
   logoUrl,
+  initialIsOpen,
   children,
 }: {
   user: { name: string; email: string; role: string };
   logoUrl?: string | null;
+  initialIsOpen: boolean;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [isOpen, setIsOpen] = useState(initialIsOpen);
+  const [togglingOpen, setTogglingOpen] = useState(false);
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+
+  const applyOpenState = async (next: boolean) => {
+    setTogglingOpen(true);
+    try {
+      const res = await apiFetch<{ isOpen: boolean }>("/api/admin/settings", {
+        method: "PATCH",
+        json: { isOpen: next },
+      });
+      setIsOpen(res.isOpen);
+      setConfirmCloseOpen(false);
+      toast.success(
+        res.isOpen
+          ? "Restoran dibuka. Pelanggan kini dapat membuat pesanan."
+          : "Restoran ditutup sementara. Pesanan baru dihentikan.",
+      );
+      router.refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal mengubah status restoran.");
+    } finally {
+      setTogglingOpen(false);
+    }
+  };
+
+  const handleToggleRequest = (next: boolean) => {
+    if (!next) {
+      setConfirmCloseOpen(true);
+      return;
+    }
+    void applyOpenState(true);
+  };
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -74,10 +111,10 @@ export function AdminShell({
             href={item.href}
             onClick={onNavigate}
             className={cn(
-              "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors",
+              "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13.5px] transition-colors",
               active
-                ? "bg-brand text-white shadow-xs"
-                : "text-foreground/75 hover:bg-muted hover:text-foreground",
+                ? "bg-brand font-semibold text-[#FFF6F6] shadow-xs"
+                : "font-medium text-foreground/80 hover:bg-muted hover:text-foreground",
             )}
           >
             <Icon className={cn("size-4 shrink-0", active ? "text-white" : "text-muted-foreground")} />
@@ -165,12 +202,38 @@ export function AdminShell({
             >
               <MenuIcon className="size-4" />
             </Button>
-            <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Admin Panel · Kedai Penuh Nikmat Galaxy
+            <span className="text-[13px] font-medium text-muted-foreground">
+              Panel Admin · Kedai Penuh Nikmat Galaxy
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 sm:gap-3">
+            {/* Shortcut Buka / Tutup Restoran */}
+            <div
+              className={cn(
+                "flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                isOpen
+                  ? "border-emerald-200 bg-success-soft text-success"
+                  : "border-red-200 bg-red-50 text-destructive",
+              )}
+            >
+              <span
+                className={cn(
+                  "size-2 rounded-full",
+                  isOpen ? "bg-success" : "bg-destructive",
+                )}
+              />
+              <span className="whitespace-nowrap">
+                {isOpen ? "Resto Buka" : "Resto Tutup"}
+              </span>
+              <Switch
+                checked={isOpen}
+                disabled={togglingOpen}
+                onCheckedChange={handleToggleRequest}
+                aria-label="Ubah status buka atau tutup restoran"
+              />
+            </div>
+
             <Button variant="ghost" size="sm" asChild className="hidden sm:inline-flex">
               <Link href="/" target="_blank">
                 Halaman Depan <ExternalLink className="size-3.5" />
@@ -185,6 +248,16 @@ export function AdminShell({
 
         <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+
+      <ConfirmDialog
+        open={confirmCloseOpen}
+        onOpenChange={setConfirmCloseOpen}
+        loading={togglingOpen}
+        title="Tutup Restoran Sementara?"
+        description="Pelanggan yang memindai QR meja masih bisa melihat menu, tetapi tidak dapat membuat pesanan baru sampai restoran dibuka kembali."
+        confirmLabel="Ya, Tutup Restoran"
+        onConfirm={() => applyOpenState(false)}
+      />
     </div>
   );
 }

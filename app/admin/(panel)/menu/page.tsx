@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Plus, Search, Sparkles, Trash2, UtensilsCrossed, X } from "lucide-react";
+import { Flame, PackagePlus, Pencil, Plus, Search, Trash2, UtensilsCrossed, X } from "lucide-react";
 import { toast } from "sonner";
 import { useApi, useDebounced } from "@/hooks/use-api";
 import { apiFetch } from "@/lib/fetcher";
@@ -38,6 +38,7 @@ interface AdminMenuRow {
   slug: string;
   description: string | null;
   price: number;
+  stock: number | null;
   imageUrl: string | null;
   categoryId: number;
   categoryName: string;
@@ -79,6 +80,9 @@ export default function AdminMenuPage() {
   const [editing, setEditing] = useState<AdminMenuRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminMenuRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [stockTarget, setStockTarget] = useState<AdminMenuRow | null>(null);
+  const [addStockQty, setAddStockQty] = useState("10");
+  const [updatingStock, setUpdatingStock] = useState(false);
 
   const categoriesRes = useApi<{ data: CategoryOption[] }>("/api/admin/categories");
   const categories = categoriesRes.data?.data ?? [];
@@ -92,6 +96,7 @@ export default function AdminMenuPage() {
       name: "",
       description: "",
       price: 15000,
+      stock: 25,
       categoryId: categories[0]?.id ?? 0,
       imageUrl: null,
       isAvailable: true,
@@ -116,6 +121,7 @@ export default function AdminMenuPage() {
       name: "",
       description: "",
       price: 15000,
+      stock: 25,
       categoryId: categories[0]!.id,
       imageUrl: null,
       isAvailable: true,
@@ -134,6 +140,7 @@ export default function AdminMenuPage() {
       name: menu.name,
       description: menu.description ?? "",
       price: menu.price,
+      stock: menu.stock,
       categoryId: menu.categoryId,
       imageUrl: menu.imageUrl,
       isAvailable: menu.isAvailable,
@@ -187,6 +194,46 @@ export default function AdminMenuPage() {
       await refresh();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Gagal memperbarui menu.");
+    }
+  };
+
+  const handleAddStock = async (amount: number) => {
+    if (!stockTarget) return;
+    if (!Number.isInteger(amount) || amount <= 0) {
+      toast.error("Masukkan jumlah penambahan stok yang valid (minimal 1).");
+      return;
+    }
+    setUpdatingStock(true);
+    try {
+      await apiFetch(`/api/admin/menus/${stockTarget.id}`, {
+        method: "PATCH",
+        json: { addStock: amount },
+      });
+      toast.success(`Stok "${stockTarget.name}" berhasil ditambah +${amount} porsi.`);
+      setStockTarget(null);
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal menambah stok.");
+    } finally {
+      setUpdatingStock(false);
+    }
+  };
+
+  const handleSetUnlimitedStock = async () => {
+    if (!stockTarget) return;
+    setUpdatingStock(true);
+    try {
+      await apiFetch(`/api/admin/menus/${stockTarget.id}`, {
+        method: "PATCH",
+        json: { stock: null, isAvailable: true },
+      });
+      toast.success(`Stok "${stockTarget.name}" diatur ke Tanpa Batas.`);
+      setStockTarget(null);
+      await refresh();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Gagal memperbarui stok.");
+    } finally {
+      setUpdatingStock(false);
     }
   };
 
@@ -324,6 +371,7 @@ export default function AdminMenuPage() {
                     <TableHead>Menu</TableHead>
                     <TableHead>Kategori</TableHead>
                     <TableHead>Harga Dasar</TableHead>
+                    <TableHead>Stok</TableHead>
                     <TableHead>Varian & Add-on</TableHead>
                     <TableHead>Ketersediaan</TableHead>
                     <TableHead className="text-right">Aksi</TableHead>
@@ -344,7 +392,7 @@ export default function AdminMenuPage() {
                               <span>{m.name}</span>
                               {m.isRecommended && (
                                 <Badge variant="brand" className="text-[10px]">
-                                  <Sparkles className="size-3" /> Rekomendasi
+                                  <Flame className="size-3" /> Andalan
                                 </Badge>
                               )}
                               {!m.isActive && (
@@ -365,6 +413,32 @@ export default function AdminMenuPage() {
                         <Badge variant="secondary">{m.categoryName}</Badge>
                       </TableCell>
                       <TableCell className="tabular font-bold">{formatRupiah(m.price)}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5">
+                          {m.stock === null ? (
+                            <Badge variant="secondary">Tak Terbatas</Badge>
+                          ) : m.stock <= 0 ? (
+                            <Badge variant="danger">0 porsi</Badge>
+                          ) : m.stock <= 5 ? (
+                            <Badge variant="warning">{m.stock} porsi</Badge>
+                          ) : (
+                            <Badge variant="success">{m.stock} porsi</Badge>
+                          )}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => {
+                              setStockTarget(m);
+                              setAddStockQty("10");
+                            }}
+                            title="Tambah stok menu"
+                          >
+                            <PackagePlus className="size-3.5" /> + Stok
+                          </Button>
+                        </div>
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
                           <span>{m.variants.length} varian</span>
@@ -468,14 +542,27 @@ export default function AdminMenuPage() {
               </Field>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
               <Field
                 label="Harga Dasar (Rp)"
                 required
                 error={form.formState.errors.price?.message}
-                hint="Gunakan angka penuh Rupiah, contoh: 16000"
+                hint="Contoh: 16000"
               >
                 <Input type="number" min={0} step={500} {...form.register("price")} />
+              </Field>
+
+              <Field
+                label="Jumlah Stok (Porsi)"
+                error={form.formState.errors.stock?.message}
+                hint="Kosongkan jika tanpa batas"
+              >
+                <Input
+                  type="number"
+                  min={0}
+                  placeholder="Tak terbatas"
+                  {...form.register("stock")}
+                />
               </Field>
 
               <Field label="Urutan Tampil" error={form.formState.errors.sortOrder?.message}>
@@ -688,6 +775,74 @@ export default function AdminMenuPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Tambah Stok Cepat */}
+      <Dialog open={!!stockTarget} onOpenChange={(open) => !open && setStockTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Tambah Stok: {stockTarget?.name}</DialogTitle>
+            <DialogDescription>
+              Stok saat ini:{" "}
+              <strong>
+                {stockTarget?.stock === null
+                  ? "Tak Terbatas"
+                  : `${stockTarget?.stock ?? 0} porsi`}
+              </strong>
+              . Menambah stok otomatis mengaktifkan ketersediaan menu.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4">
+            <div className="flex flex-wrap gap-2">
+              {[5, 10, 20, 50].map((preset) => (
+                <Button
+                  key={preset}
+                  type="button"
+                  variant="soft"
+                  size="sm"
+                  disabled={updatingStock}
+                  onClick={() => handleAddStock(preset)}
+                >
+                  +{preset} porsi
+                </Button>
+              ))}
+            </div>
+
+            <Field label="Atau masukkan jumlah tambahan (porsi)">
+              <div className="flex gap-2">
+                <Input
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={addStockQty}
+                  onChange={(e) => setAddStockQty(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  loading={updatingStock}
+                  onClick={() => handleAddStock(Number(addStockQty))}
+                >
+                  Tambah
+                </Button>
+              </div>
+            </Field>
+
+            <div className="flex items-center justify-between border-t pt-3">
+              <button
+                type="button"
+                disabled={updatingStock}
+                onClick={handleSetUnlimitedStock}
+                className="text-xs font-semibold text-muted-foreground hover:text-brand hover:underline"
+              >
+                Atur ke Stok Tanpa Batas
+              </button>
+              <Button variant="outline" size="sm" onClick={() => setStockTarget(null)}>
+                Tutup
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

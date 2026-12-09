@@ -47,8 +47,9 @@ export async function getCustomerStorefront(tableToken: string) {
     name: m.name,
     description: m.description,
     price: toNumber(m.price),
+    stock: m.stock,
     imageUrl: m.imageUrl,
-    isAvailable: m.isAvailable,
+    isAvailable: m.isAvailable && (m.stock === null || m.stock > 0),
     isRecommended: m.isRecommended,
     categoryId: m.categoryId,
     variants: m.variants.map((v) => ({

@@ -11,7 +11,7 @@ export default async function CashierPanelLayout({ children }: { children: React
   ]);
 
   return (
-    <CashierShell user={user} logoUrl={settings.logoUrl}>
+    <CashierShell user={user} logoUrl={settings.logoUrl} initialIsOpen={settings.isOpen}>
       {children}
     </CashierShell>
   );

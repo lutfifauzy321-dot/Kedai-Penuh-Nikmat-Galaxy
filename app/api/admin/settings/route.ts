@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { handle, ok, parseJson, requireApiUser } from "@/lib/api";
 import { getSettings } from "@/lib/settings";
@@ -97,4 +98,23 @@ export const PUT = handle(async (req) => {
   });
 
   return ok({ success: true });
+});
+
+const toggleOpenSchema = z.object({
+  isOpen: z.boolean(),
+});
+
+/** Shortcut cepat untuk membuka atau menutup penerimaan pesanan restoran. */
+export const PATCH = handle(async (req) => {
+  await requireApiUser(["ADMIN"]);
+  const { isOpen } = await parseJson(req, toggleOpenSchema);
+
+  await getSettings();
+  const updated = await prisma.restaurantSetting.update({
+    where: { id: 1 },
+    data: { isOpen },
+    select: { isOpen: true },
+  });
+
+  return ok({ isOpen: updated.isOpen });
 });

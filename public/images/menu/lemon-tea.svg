@@ -1,16 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
-  <rect width="800" height="600" fill="#F6EFE6"/>
-  <circle cx="400" cy="300" r="250" fill="#FFFFFF" opacity="0.38"/>
+  <rect width="800" height="600" fill="#FAF0E6"/>
+  <circle cx="400" cy="300" r="280" fill="#FFFFFF" opacity="0.32"/>
   
-      <ellipse cx="400" cy="445" rx="95" ry="18" fill="#E6DDD2"/>
-      <polygon points="330,185 470,185 452,435 348,435" fill="#FFFFFF" stroke="#E2D8CC" stroke-width="8" stroke-linejoin="round"/>
-      <polygon points="336,220 464,220 448,427 352,427" fill="#C26A1B" opacity="0.88"/>
-      <circle cx="468" cy="192" r="34" fill="#FACC15" stroke="#FEF9C3" stroke-width="6"/>
-      <circle cx="385" cy="275" r="24" fill="#FDE047" opacity="0.85"/>
-      <rect x="405" y="236" width="30" height="28" rx="6" fill="#FFFFFF" opacity="0.65"/>
+      <ellipse cx="400" cy="495" rx="135" ry="24" fill="#E8DDD2"/>
+      <polygon points="300,138 500,138 475,482 325,482" fill="#FFFFFF" stroke="#E5D9CD" stroke-width="10" stroke-linejoin="round"/>
+      <polygon points="310,190 490,190 468,470 332,470" fill="#C26A1B" opacity="0.9"/>
+      <circle cx="500" cy="148" r="48" fill="#FACC15" stroke="#FEF9C3" stroke-width="8"/>
+      <circle cx="382" cy="272" r="36" fill="#FDE047" opacity="0.88"/>
+      <rect x="412" y="214" width="42" height="40" rx="8" fill="#FFFFFF" opacity="0.65"/>
     
-  <g transform="translate(28, 28)">
-    <rect x="0" y="0" width="138" height="32" rx="16" fill="#FFFFFF" opacity="0.88"/>
-    <text x="69" y="21" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" letter-spacing="1.4" fill="#777777">FOTO DEMO</text>
-  </g>
 </svg>

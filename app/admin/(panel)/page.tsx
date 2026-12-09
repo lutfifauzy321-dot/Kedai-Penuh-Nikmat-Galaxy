@@ -152,9 +152,9 @@ export default function AdminOverviewPage() {
       {/* Filter Tanggal Grafik */}
       <Card className="mt-6">
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 text-sm font-bold">
+          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
             <TrendingUp className="size-4 text-brand" />
-            <span>Periode Grafik & Menu Terlaris</span>
+            <span>Periode Grafik &amp; Menu Terlaris</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex gap-1">
@@ -210,14 +210,14 @@ export default function AdminOverviewPage() {
                   <AreaChart data={data.chart} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                     <defs>
                       <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#B82025" stopOpacity={0.22} />
-                        <stop offset="95%" stopColor="#B82025" stopOpacity={0} />
+                        <stop offset="5%" stopColor="#DB1A1A" stopOpacity={0.2} />
+                        <stop offset="95%" stopColor="#DB1A1A" stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#EBE5DE" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#777777" }} axisLine={false} tickLine={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(219,26,26,0.12)" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#5C4B4B" }} axisLine={false} tickLine={false} />
                     <YAxis
-                      tick={{ fontSize: 11, fill: "#777777" }}
+                      tick={{ fontSize: 11, fill: "#5C4B4B" }}
                       axisLine={false}
                       tickLine={false}
                       tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
@@ -225,12 +225,12 @@ export default function AdminOverviewPage() {
                     <Tooltip
                       formatter={(value: number) => [formatRupiah(value), "Pendapatan"]}
                       labelFormatter={(label) => `Tanggal ${label}`}
-                      contentStyle={{ borderRadius: 12, borderColor: "#EBE5DE", fontSize: 12 }}
+                      contentStyle={{ borderRadius: 12, borderColor: "rgba(219,26,26,0.16)", fontSize: 12 }}
                     />
                     <Area
                       type="monotone"
                       dataKey="revenue"
-                      stroke="#B82025"
+                      stroke="#DB1A1A"
                       strokeWidth={2.5}
                       fill="url(#revFill)"
                     />
@@ -258,15 +258,15 @@ export default function AdminOverviewPage() {
               <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.chart} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#EBE5DE" vertical={false} />
-                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#777777" }} axisLine={false} tickLine={false} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#777777" }} axisLine={false} tickLine={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(219,26,26,0.12)" vertical={false} />
+                    <XAxis dataKey="label" tick={{ fontSize: 12, fill: "#5C4B4B" }} axisLine={false} tickLine={false} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#5C4B4B" }} axisLine={false} tickLine={false} />
                     <Tooltip
                       formatter={(value: number) => [`${value} pesanan`, "Jumlah Pesanan"]}
                       labelFormatter={(label) => `Tanggal ${label}`}
-                      contentStyle={{ borderRadius: 12, borderColor: "#EBE5DE", fontSize: 12 }}
+                      contentStyle={{ borderRadius: 12, borderColor: "rgba(219,26,26,0.16)", fontSize: 12 }}
                     />
-                    <Bar dataKey="orders" fill="#D9433F" radius={[6, 6, 0, 0]} maxBarSize={36} />
+                    <Bar dataKey="orders" fill="#E54545" radius={[6, 6, 0, 0]} maxBarSize={36} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -423,29 +423,43 @@ function StatCard({
   highlight?: boolean;
 }) {
   return (
-    <Card className={highlight ? "border-brand/30 bg-brand text-white" : undefined}>
+    <Card className={highlight ? "border-brand bg-brand text-[#FFF6F6]" : undefined}>
       <CardContent className="p-5">
-        <div className="flex items-center justify-between">
-          <span className={highlight ? "text-xs font-semibold text-white/80" : "text-xs font-semibold text-muted-foreground"}>
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className={
+              highlight
+                ? "text-[13px] font-medium text-[#FFF6F6]/90"
+                : "text-[13px] font-medium text-muted-foreground"
+            }
+          >
             {label}
           </span>
           <div
             className={
               highlight
-                ? "flex size-8 items-center justify-center rounded-lg bg-white/15 text-white"
-                : "flex size-8 items-center justify-center rounded-lg bg-brand-tint text-brand"
+                ? "flex size-9 items-center justify-center rounded-xl bg-white/15 text-[#FFF6F6]"
+                : "flex size-9 items-center justify-center rounded-xl bg-brand-tint text-brand"
             }
           >
             <Icon className="size-4" />
           </div>
         </div>
         {value === null ? (
-          <Skeleton className="mt-3 h-7 w-28" />
+          <Skeleton className="mt-3 h-8 w-28" />
         ) : (
-          <p className="tabular mt-2.5 text-2xl font-extrabold tracking-tight">{value}</p>
+          <p className="tabular-nums mt-3 font-sans text-[26px] leading-none font-bold tracking-tight">
+            {value}
+          </p>
         )}
         {sub && (
-          <p className={highlight ? "mt-1 text-xs text-white/75" : "mt-1 text-xs text-muted-foreground"}>
+          <p
+            className={
+              highlight
+                ? "mt-2 text-xs font-normal leading-normal text-[#FFF6F6]/85"
+                : "mt-2 text-xs font-normal leading-normal text-muted-foreground"
+            }
+          >
             {sub}
           </p>
         )}

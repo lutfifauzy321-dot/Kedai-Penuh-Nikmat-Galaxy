@@ -4,33 +4,36 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ============================================================
-   Design tokens — Kedai Penuh Nikmat Galaxy
-   Merah & putih terinspirasi dari signage restoran.
+   Design tokens: Kedai Penuh Nikmat Galaxy
+   Primary Red: #C91F28 | Secondary Red: #E23B3B
+   Warm Cream: #FFF5F1 | Background: #FFF9F7 | Border: #F0DFD9
    ============================================================ */
 :root {
-  --font-jakarta: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter";
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --radius: 0.875rem;
 
-  --brand: #b82025; /* Deep Red */
-  --brand-strong: #9a1a1e;
-  --brand-soft: #d9433f; /* Warm Red */
-  --brand-tint: #fbeceb;
+  --brand: #c91f28;
+  --brand-strong: #a81820;
+  --brand-soft: #e23b3b;
+  --brand-tint: #fff0ec;
+  --cream: #fff5f1;
 
-  --background: #faf8f5; /* Warm Cream */
-  --foreground: #252525; /* Dark Charcoal */
+  --background: #fff9f7;
+  --foreground: #252525;
   --card: #ffffff;
   --card-foreground: #252525;
   --popover: #ffffff;
   --popover-foreground: #252525;
-  --primary: #b82025;
+  --primary: #c91f28;
   --primary-foreground: #ffffff;
-  --secondary: #f3eee8;
+  --secondary: #fff5f1;
   --secondary-foreground: #252525;
-  --muted: #f3efea;
-  --muted-foreground: #777777;
-  --accent: #fbeceb;
-  --accent-foreground: #9a1a1e;
-  --destructive: #c62828;
+  --muted: #faf1ee;
+  --muted-foreground: #5e5552;
+  --accent: #fff0ec;
+  --accent-foreground: #a81820;
+  --destructive: #c91f28;
   --destructive-foreground: #ffffff;
   --success: #15803d;
   --success-soft: #e7f6ec;
@@ -38,18 +41,20 @@
   --warning-soft: #fdf3e1;
   --info: #1d4ed8;
   --info-soft: #e8efff;
-  --border: #ebe5de;
-  --input: #e2dbd3;
-  --ring: #d9433f;
+  --border: #f0dfd9;
+  --input: #e6cfc7;
+  --ring: #c91f28;
 }
 
 @theme inline {
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display);
+  --font-sans: var(--font-sans);
 
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
   --color-brand-tint: var(--brand-tint);
+  --color-cream: var(--cream);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -92,14 +97,19 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-background text-foreground antialiased;
-    font-feature-settings: "ss01", "cv11";
+    @apply bg-background font-sans text-foreground;
+    font-size: 15px;
+    line-height: 1.55;
+    text-rendering: optimizeLegibility;
   }
   h1,
-  h2,
+  h2 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
   h3,
   h4 {
-    @apply tracking-tight;
+    letter-spacing: -0.01em;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {

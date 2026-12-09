@@ -84,6 +84,9 @@ export const menuSchema = z.object({
   name: trimmed(150, "Nama menu"),
   description: optionalText(2000),
   price: rupiah("Harga").refine((v) => v > 0, "Harga harus lebih dari 0"),
+  stock: z
+    .union([z.literal(""), z.null(), z.undefined(), z.coerce.number().int("Stok harus bilangan bulat").min(0, "Stok tidak boleh negatif").max(100000, "Stok terlalu besar")])
+    .transform((v) => (v === "" || v === undefined || v === null ? null : v)),
   categoryId: z.coerce.number({ invalid_type_error: "Pilih kategori" }).int().positive("Pilih kategori"),
   imageUrl: imageUrlSchema,
   isAvailable: z.boolean().default(true),
@@ -100,6 +103,8 @@ export const menuQuickUpdateSchema = z.object({
   isAvailable: z.boolean().optional(),
   isRecommended: z.boolean().optional(),
   isActive: z.boolean().optional(),
+  stock: z.number().int().min(0).max(100000).nullable().optional(),
+  addStock: z.number().int().min(1, "Jumlah tambah stok minimal 1").max(10000).optional(),
 });
 
 // ============================================================

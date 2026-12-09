@@ -74,6 +74,41 @@ export async function createOrder(input: CreateOrderInput, appUrl: string, table
         if (quote.lines.length === 0) throw new AppError("Keranjang masih kosong.", 422);
         if (quote.total.lessThanOrEqualTo(0)) throw new AppError("Total pesanan tidak valid.", 422);
 
+        // Pengurangan stok atomik per menu (anti oversell saat checkout bersamaan)
+        const qtyByMenu = new Map<number, { qty: number; name: string }>();
+        for (const line of quote.lines) {
+          const prev = qtyByMenu.get(line.menuId);
+          qtyByMenu.set(line.menuId, {
+            qty: (prev?.qty ?? 0) + line.quantity,
+            name: line.menuName,
+          });
+        }
+        for (const [menuId, info] of qtyByMenu) {
+          const m = await tx.menu.findUnique({
+            where: { id: menuId },
+            select: { stock: true },
+          });
+          if (m && m.stock !== null) {
+            const dec = await tx.menu.updateMany({
+              where: { id: menuId, stock: { gte: info.qty } },
+              data: { stock: { decrement: info.qty } },
+            });
+            if (dec.count === 0) {
+              throw new AppError(
+                `Stok ${info.name} tidak mencukupi. Silakan kurangi jumlah atau pilih menu lain.`,
+                409,
+              );
+            }
+            const after = await tx.menu.findUnique({
+              where: { id: menuId },
+              select: { stock: true },
+            });
+            if (after?.stock !== null && after?.stock !== undefined && after.stock <= 0) {
+              await tx.menu.update({ where: { id: menuId }, data: { isAvailable: false } });
+            }
+          }
+        }
+
         const order = await tx.order.create({
           data: {
             orderNumber,
@@ -340,6 +375,7 @@ export async function applyPaymentResult(providerOrderId: string, result: Mapped
           data: { status: "CANCELLED", cancelledAt: now, cancelReason: reason },
         });
         if (moved.count > 0) {
+          await restoreOrderStock(tx, payment.orderId);
           await tx.orderStatusLog.create({
             data: { orderId: payment.orderId, fromStatus: "PENDING_PAYMENT", toStatus: "CANCELLED", actor: meta.actor, note: reason },
           });
@@ -463,17 +499,48 @@ export async function changeOrderStatus(orderId: string, to: OrderStatusValue, u
     const updated = await tx.order.updateMany({ where: { id: orderId, status: from }, data });
     if (updated.count === 0) throw new AppError("Status pesanan baru saja berubah. Muat ulang data.", 409);
 
+    if (to === "CANCELLED") {
+      await restoreOrderStock(tx, orderId);
+    }
+
     if (to === "CANCELLED" && from === "PENDING_PAYMENT") {
       await tx.payment.updateMany({ where: { orderId, status: "PENDING" }, data: { status: "CANCELLED" } });
     }
 
     let logNote = note?.trim() || null;
     if (to === "CANCELLED" && order.paidAt) {
-      logNote = `${logNote ?? ""} (Pesanan sudah dibayar — lakukan refund manual)`.trim();
+      logNote = `${logNote ?? ""} (Pesanan sudah dibayar, lakukan refund manual)`.trim();
     }
     await tx.orderStatusLog.create({
       data: { orderId, fromStatus: from, toStatus: to as OrderStatus, actor: "USER", changedById: user.id, note: logNote },
     });
     return { from, to };
   });
+}
+
+/** Mengembalikan stok menu ketika pesanan dibatalkan atau kedaluwarsa. */
+async function restoreOrderStock(tx: Prisma.TransactionClient, orderId: string) {
+  const items = await tx.orderItem.findMany({
+    where: { orderId },
+    select: { menuId: true, quantity: true },
+  });
+  const qtyByMenu = new Map<number, number>();
+  for (const it of items) {
+    qtyByMenu.set(it.menuId, (qtyByMenu.get(it.menuId) ?? 0) + it.quantity);
+  }
+  for (const [menuId, qty] of qtyByMenu) {
+    const m = await tx.menu.findUnique({
+      where: { id: menuId },
+      select: { stock: true, isActive: true, deletedAt: true },
+    });
+    if (m && m.stock !== null) {
+      await tx.menu.update({
+        where: { id: menuId },
+        data: {
+          stock: { increment: qty },
+          ...(m.isActive && !m.deletedAt ? { isAvailable: true } : {}),
+        },
+      });
+    }
+  }
 }
