@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { handle, ok, parseJson, requireApiUser } from "@/lib/api";
-import { getSettings } from "@/lib/settings";
+import { getSettings, invalidateSettingsCache } from "@/lib/settings";
 import { settingsSchema } from "@/lib/validations";
 import { getMidtransConfig, isSimulationMode } from "@/lib/payment/midtrans";
 import { toNumber } from "@/lib/utils";
@@ -28,7 +28,9 @@ export const GET = handle(async () => {
       taxType: settings.taxType,
       taxPercent: toNumber(settings.taxPercent),
       taxFixedAmount: toNumber(settings.taxFixedAmount),
+      serviceChargeType: settings.serviceChargeType,
       serviceChargePercent: toNumber(settings.serviceChargePercent),
+      serviceChargeFixedAmount: toNumber(settings.serviceChargeFixedAmount),
       isOpen: settings.isOpen,
       openTime: settings.openTime,
       closeTime: settings.closeTime,
@@ -104,6 +106,8 @@ export const PUT = handle(async (req) => {
       UPDATE public.restaurant_settings
       SET tax_type = ${input.taxType},
           tax_fixed_amount = ${input.taxFixedAmount},
+          service_charge_type = ${input.serviceChargeType},
+          service_charge_fixed_amount = ${input.serviceChargeFixedAmount},
           operating_shifts = ${shiftsJson}::jsonb
       WHERE id = 1
     `;
@@ -116,6 +120,7 @@ export const PUT = handle(async (req) => {
     }
   });
 
+  invalidateSettingsCache();
   return ok({ success: true });
 });
 
@@ -135,5 +140,6 @@ export const PATCH = handle(async (req) => {
     select: { isOpen: true },
   });
 
+  invalidateSettingsCache();
   return ok({ isOpen: updated.isOpen });
 });

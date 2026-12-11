@@ -219,8 +219,8 @@ export function AdminShell({
 
   return (
     <div className="relative min-h-dvh overflow-x-clip bg-[#FDF6F4]">
-      {/* Sidebar Desktop dengan gelombang sutra blush di bagian bawah */}
-      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-hidden border-r border-[#F3E5E0]/75 bg-gradient-to-b from-[#FFFFFF] via-[#FFFDFC] to-[#FFF6F4] shadow-[6px_0_28px_rgba(145,45,35,0.06)] lg:flex">
+      {/* Sidebar Desktop dengan gelombang sutra blush di bagian bawah (muncul mulai xl/1280px agar iPad Pro Portrait 1024px tetap lega penuh) */}
+      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-hidden border-r border-[#F3E5E0]/75 bg-gradient-to-b from-[#FFFFFF] via-[#FFFDFC] to-[#FFF6F4] shadow-[6px_0_28px_rgba(145,45,35,0.06)] xl:flex">
         <SidebarSilkSwirl idPrefix="desktop" />
 
         <div className="relative z-10 flex h-[76px] items-center px-4.5">
@@ -269,7 +269,7 @@ export function AdminShell({
       <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent
           side="left"
-          className="relative w-[82%] max-w-[288px] overflow-hidden bg-gradient-to-b from-[#FFFFFF] via-[#FFFDFC] to-[#FFF6F4] p-0"
+          className="w-[82%] max-w-[288px] overflow-hidden bg-gradient-to-b from-[#FFFFFF] via-[#FFFDFC] to-[#FFF6F4] p-0"
         >
           <SidebarSilkSwirl idPrefix="mobile" />
           <DialogTitle className="sr-only">Navigasi Admin</DialogTitle>
@@ -323,19 +323,19 @@ export function AdminShell({
         </SheetContent>
       </Dialog>
 
-      {/* Main Content dengan latar proporsional untuk Mobile, iPad, & Desktop */}
-      <div className="relative min-h-dvh lg:pl-64">
+      {/* Main Content dengan latar proporsional untuk Mobile, iPad / iPad Pro, & Desktop */}
+      <div className="relative min-h-dvh xl:pl-64">
         {/* Layer 1: Pita sutra merah + garpu-sendok kanan atas utuh (tidak terpotong garis header) */}
         <div
           aria-hidden="true"
-          className="no-print pointer-events-none absolute top-0 right-0 left-0 z-0 h-[175px] overflow-hidden sm:h-[220px] md:h-[255px] lg:left-64 lg:h-[290px] xl:h-[340px]"
+          className="no-print pointer-events-none absolute top-0 right-0 left-0 z-0 h-[175px] overflow-hidden sm:h-[220px] md:h-[255px] lg:h-[290px] xl:left-64 xl:h-[340px]"
           style={{
             maskImage: "linear-gradient(to bottom, black 64%, transparent 100%)",
             WebkitMaskImage: "linear-gradient(to bottom, black 64%, transparent 100%)",
           }}
         >
           <div
-            className="absolute top-0 right-0 h-full w-[380px] bg-right-top bg-no-repeat opacity-70 sm:w-[580px] sm:opacity-90 md:w-[740px] md:opacity-100 lg:w-[940px] xl:w-[1180px]"
+            className="absolute top-0 right-0 h-full w-[380px] bg-right-top bg-no-repeat opacity-70 sm:w-[580px] sm:opacity-90 md:w-[740px] md:opacity-100 lg:w-[940px] xl:w-[1140px]"
             style={{
               backgroundImage: "url('/images/admin-bg-canvas.jpg')",
               backgroundSize: "100% auto",
@@ -370,12 +370,12 @@ export function AdminShell({
 
         <header className="no-print relative z-20 flex h-14 items-center justify-between gap-2 bg-transparent px-3.5 sm:h-16 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            {/* Tombol Menu Branded untuk Mobile & iPad (pill putih elevated + ikon PN & garis modern merah) */}
+            {/* Tombol Menu Branded untuk Mobile & iPad / iPad Pro Portrait */}
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Buka menu navigasi admin"
-              className="group inline-flex shrink-0 items-center gap-2 rounded-full border border-[#F0D9D2] bg-white py-1.5 pr-3 pl-1.5 text-xs font-bold text-[#252525] shadow-[0_3px_12px_rgba(120,40,30,0.09)] transition hover:border-[#C91F28] hover:bg-[#FFF8F6] active:scale-[0.97] lg:hidden"
+              className="group inline-flex shrink-0 items-center gap-2 rounded-full border border-[#F0D9D2] bg-white py-1.5 pr-3 pl-1.5 text-xs font-bold text-[#252525] shadow-[0_3px_12px_rgba(120,40,30,0.09)] transition hover:border-[#C91F28] hover:bg-[#FFF8F6] active:scale-[0.97] xl:hidden"
             >
               <span className="flex size-7 items-center justify-center rounded-full bg-gradient-to-br from-[#DF252D] to-[#B7141C] font-sans text-[10px] font-extrabold tracking-tight text-white shadow-xs">
                 PN

@@ -31,8 +31,12 @@ export default async function CustomerCartPage({
   return (
     <CartView
       tableName={storefront.table.name}
+      taxType={storefront.restaurant.taxType}
       taxPercent={storefront.restaurant.taxPercent}
+      taxFixedAmount={storefront.restaurant.taxFixedAmount}
+      serviceChargeType={storefront.restaurant.serviceChargeType}
       serviceChargePercent={storefront.restaurant.serviceChargePercent}
+      serviceChargeFixedAmount={storefront.restaurant.serviceChargeFixedAmount}
       restaurantOpen={storefront.restaurant.isOpen}
     />
   );

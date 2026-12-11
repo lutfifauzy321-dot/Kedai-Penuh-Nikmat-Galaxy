@@ -35,15 +35,17 @@ export async function middleware(req: NextRequest) {
   const isCashierApi = pathname.startsWith("/api/cashier/");
   const isAuthApi = pathname.startsWith("/api/auth/") || pathname.startsWith("/auth/");
 
-  if (!isAdminArea && !isCashierArea && !isAdminApi && !isCashierApi && !isAuthApi) {
+  // Endpoint auth (/api/auth/login, /api/auth/logout, /auth/callback) mengelola sesinya sendiri:
+  // lewati updateSession() di middleware agar tidak menambah 1 roundtrip jaringan ekstra saat login.
+  if (isAuthApi) {
+    return NextResponse.next();
+  }
+
+  if (!isAdminArea && !isCashierArea && !isAdminApi && !isCashierApi) {
     return NextResponse.next();
   }
 
   const { supabaseResponse, claims } = await updateSession(req);
-
-  if (isAuthApi) {
-    return supabaseResponse;
-  }
 
   const role = claims?.app_metadata?.role === "ADMIN"
     ? "ADMIN"

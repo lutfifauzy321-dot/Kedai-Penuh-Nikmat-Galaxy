@@ -48,7 +48,9 @@ interface StorefrontProps {
     taxType?: "PERCENT" | "FIXED";
     taxPercent: number;
     taxFixedAmount?: number;
+    serviceChargeType?: "PERCENT" | "FIXED";
     serviceChargePercent: number;
+    serviceChargeFixedAmount?: number;
     openTime: string;
     closeTime: string;
     operatingHoursSummary?: string;
@@ -555,7 +557,9 @@ export function OrderCatalog({ table, restaurant, categories, menus }: Storefron
         taxType={restaurant.taxType}
         taxPercent={restaurant.taxPercent}
         taxFixedAmount={restaurant.taxFixedAmount}
+        serviceChargeType={restaurant.serviceChargeType}
         serviceChargePercent={restaurant.serviceChargePercent}
+        serviceChargeFixedAmount={restaurant.serviceChargeFixedAmount}
         restaurantOpen={restaurant.isOpen}
       />
     </div>

@@ -14,14 +14,18 @@ export function CartView({
   taxType = "PERCENT",
   taxPercent,
   taxFixedAmount = 0,
+  serviceChargeType = "PERCENT",
   serviceChargePercent,
+  serviceChargeFixedAmount = 0,
   restaurantOpen,
 }: {
   tableName: string;
   taxType?: "PERCENT" | "FIXED";
   taxPercent: number;
   taxFixedAmount?: number;
+  serviceChargeType?: "PERCENT" | "FIXED";
   serviceChargePercent: number;
+  serviceChargeFixedAmount?: number;
   restaurantOpen: boolean;
 }) {
   const {
@@ -35,7 +39,12 @@ export function CartView({
     clearCart,
   } = useCart();
 
-  const estimatedService = Math.round((estimatedSubtotal * serviceChargePercent) / 100);
+  const estimatedService =
+    serviceChargeType === "FIXED"
+      ? estimatedSubtotal > 0
+        ? Math.round(serviceChargeFixedAmount)
+        : 0
+      : Math.round((estimatedSubtotal * serviceChargePercent) / 100);
   const estimatedTax =
     taxType === "FIXED"
       ? estimatedSubtotal > 0
@@ -200,7 +209,11 @@ export function CartView({
               </div>
               {estimatedService > 0 && (
                 <div className="flex justify-between text-[#5E4E4B]">
-                  <span>Service Charge ({serviceChargePercent}%)</span>
+                  <span>
+                    {serviceChargeType === "FIXED"
+                      ? "Service Charge"
+                      : `Service Charge (${serviceChargePercent}%)`}
+                  </span>
                   <span className="tabular-nums font-semibold text-[#252525]">
                     {formatRupiah(estimatedService)}
                   </span>

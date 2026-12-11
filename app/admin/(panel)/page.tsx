@@ -254,8 +254,8 @@ export default function AdminOverviewPage() {
 
       {/* Panel Terpadu: Filter Periode + Grafik Pendapatan & Jumlah Pesanan */}
       <section className="mt-5 rounded-[22px] border border-[#F3E4DE] bg-white/95 p-4 shadow-[0_10px_30px_rgba(140,45,35,0.06)] sm:mt-6 sm:rounded-[26px] sm:p-6">
-        {/* Baris Filter Periode (responsif HP, iPad, Desktop tanpa meluber) */}
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        {/* Baris Filter Periode (responsif HP, iPad, iPad Pro, Desktop tanpa meluber) */}
+        <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <div className="flex items-center gap-2 font-display text-[15.5px] font-bold tracking-[-0.015em] text-[#252525] sm:text-[16.5px]">
             <TrendingUp className="size-4 shrink-0 text-[#C91F28]" />
             <span>Periode Grafik &amp; Menu Terlaris</span>
@@ -320,10 +320,10 @@ export default function AdminOverviewPage() {
           </div>
         </div>
 
-        {/* 2 Kartu Grafik Berdampingan (1 kolom di HP, 2 kolom rapi di iPad & Desktop) */}
+        {/* 2 Kartu Grafik Berdampingan (1 kolom di HP, 2 kolom rapi di iPad, iPad Pro & Desktop) */}
         <div className="mt-4 grid gap-4 sm:mt-5 sm:gap-5 md:grid-cols-2">
           {/* Grafik Pendapatan */}
-          <div className="rounded-2xl border border-[#F4E7E2] bg-gradient-to-b from-[#FFF7F5] to-white p-4 shadow-[0_2px_12px_rgba(140,45,35,0.03)] sm:p-5">
+          <div className="min-w-0 rounded-2xl border border-[#F4E7E2] bg-gradient-to-b from-[#FFF7F5] to-white p-4 shadow-[0_2px_12px_rgba(140,45,35,0.03)] sm:p-5">
             <div className="mb-3 sm:mb-4">
               <div className="flex items-center gap-2">
                 <span className="flex size-5 items-center justify-center rounded-md bg-[#DC232B] text-white shadow-xs">
@@ -408,7 +408,7 @@ export default function AdminOverviewPage() {
           </div>
 
           {/* Grafik Jumlah Pesanan */}
-          <div className="rounded-2xl border border-[#F4E7E2] bg-gradient-to-b from-[#FFFDFC] to-white p-4 shadow-[0_2px_12px_rgba(140,45,35,0.03)] sm:p-5">
+          <div className="min-w-0 rounded-2xl border border-[#F4E7E2] bg-gradient-to-b from-[#FFFDFC] to-white p-4 shadow-[0_2px_12px_rgba(140,45,35,0.03)] sm:p-5">
             <div className="mb-3 sm:mb-4">
               <div className="flex items-center gap-2">
                 <svg viewBox="0 0 18 18" fill="none" className="size-4 shrink-0" aria-hidden="true">
@@ -477,9 +477,9 @@ export default function AdminOverviewPage() {
         </div>
       </section>
 
-      {/* Transaksi Terbaru & Menu Terlaris (1 kolom lega di HP & iPad, 2 kolom di Desktop xl+) */}
-      <div className="mt-6 grid gap-6 xl:grid-cols-[1.6fr_1fr]">
-        <Card className="overflow-hidden rounded-[24px] border-[#F3E4DE] bg-white/95 shadow-[0_8px_24px_rgba(140,45,35,0.05)]">
+      {/* Transaksi Terbaru & Menu Terlaris (1 kolom lega di HP, iPad Mini & iPad Pro Portrait; 2 kolom di iPad Pro Landscape & Desktop) */}
+      <div className="mt-6 grid gap-6 xl:grid-cols-[1.65fr_1fr]">
+        <Card className="min-w-0 overflow-hidden rounded-[24px] border-[#F3E4DE] bg-white/95 shadow-[0_8px_24px_rgba(140,45,35,0.05)]">
           <CardHeader className="flex-row items-center justify-between">
             <div>
               <CardTitle className="text-[17px] text-[#252525]">
@@ -592,7 +592,7 @@ export default function AdminOverviewPage() {
           </CardContent>
         </Card>
 
-        <Card className="rounded-[24px] border-[#F3E4DE] bg-white/95 shadow-[0_8px_24px_rgba(140,45,35,0.05)]">
+        <Card className="min-w-0 rounded-[24px] border-[#F3E4DE] bg-white/95 shadow-[0_8px_24px_rgba(140,45,35,0.05)]">
           <CardHeader className="flex-row items-center justify-between">
             <div>
               <CardTitle className="text-[17px] text-[#252525]">

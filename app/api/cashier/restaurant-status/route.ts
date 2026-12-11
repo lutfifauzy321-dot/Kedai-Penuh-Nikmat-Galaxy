@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { handle, ok, parseJson, requireApiUser } from "@/lib/api";
-import { getSettings } from "@/lib/settings";
+import { getSettings, invalidateSettingsCache } from "@/lib/settings";
 
 const toggleOpenSchema = z.object({
   isOpen: z.boolean(),
@@ -19,5 +19,6 @@ export const PATCH = handle(async (req) => {
     select: { isOpen: true },
   });
 
+  invalidateSettingsCache();
   return ok({ isOpen: updated.isOpen });
 });

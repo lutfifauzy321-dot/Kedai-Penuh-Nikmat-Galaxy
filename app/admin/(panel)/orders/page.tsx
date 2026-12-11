@@ -188,10 +188,10 @@ export default function AdminOrdersPage() {
           </div>
 
           {/* Baris 2: Rentang Tanggal + Periode Cepat + Ringkasan & Reset */}
-          <div className="flex flex-col gap-3 border-t border-[#F4E6E1] pt-3 xl:flex-row xl:items-end xl:justify-between">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:gap-4">
+          <div className="flex flex-col gap-3 border-t border-[#F4E6E1] pt-3 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
+            <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end md:gap-4">
               {/* Dari Tanggal s/d Sampai Tanggal */}
-              <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-end lg:w-[410px] lg:shrink-0">
+              <div className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-end md:w-[390px] md:shrink-0">
                 <div className="grid gap-1">
                   <span className="px-1 text-[11px] font-bold tracking-wide text-[#7A6A67]">
                     Dari Tanggal

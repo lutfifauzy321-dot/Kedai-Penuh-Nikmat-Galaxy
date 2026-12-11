@@ -33,6 +33,7 @@ export interface Quote {
   taxType: "PERCENT" | "FIXED";
   taxPercent: Prisma.Decimal;
   taxAmount: Prisma.Decimal;
+  serviceChargeType: "PERCENT" | "FIXED";
   serviceChargePercent: Prisma.Decimal;
   serviceChargeAmount: Prisma.Decimal;
   total: Prisma.Decimal;
@@ -48,7 +49,8 @@ const roundRupiah = (v: Prisma.Decimal) => v.toDecimalPlaces(0, Prisma.Decimal.R
  *
  * Rumus:
  *   subtotal       = Σ (harga menu + penyesuaian varian + Σ add-on) × qty
- *   service charge = subtotal × service%
+ *   service charge = mode PERCENT: subtotal × service%
+ *                    mode FIXED  : nominal rupiah tetap (jika subtotal > 0)
  *   pajak          = mode PERCENT: (subtotal + service charge) × pajak%
  *                    mode FIXED  : nominal rupiah tetap (jika subtotal > 0)
  *   total          = subtotal + service charge + pajak
@@ -60,7 +62,9 @@ export async function buildQuote(
     taxType?: "PERCENT" | "FIXED";
     taxPercent: Prisma.Decimal;
     taxFixedAmount?: Prisma.Decimal;
+    serviceChargeType?: "PERCENT" | "FIXED";
     serviceChargePercent: Prisma.Decimal;
+    serviceChargeFixedAmount?: Prisma.Decimal;
   },
 ): Promise<Quote> {
   const table = await db.restaurantTable.findFirst({
@@ -162,9 +166,20 @@ export async function buildQuote(
   });
 
   const subtotal = lines.reduce((s, l) => s.plus(l.lineTotal), new D(0));
-  const serviceChargePercent = new D(settings.serviceChargePercent);
   const taxType: "PERCENT" | "FIXED" = settings.taxType === "FIXED" ? "FIXED" : "PERCENT";
-  const serviceChargeAmount = roundRupiah(subtotal.times(serviceChargePercent).dividedBy(100));
+  const serviceChargeType: "PERCENT" | "FIXED" =
+    settings.serviceChargeType === "FIXED" ? "FIXED" : "PERCENT";
+
+  let serviceChargePercent: Prisma.Decimal;
+  let serviceChargeAmount: Prisma.Decimal;
+  if (serviceChargeType === "FIXED") {
+    serviceChargePercent = new D(0);
+    const fixedService = new D(settings.serviceChargeFixedAmount ?? 0);
+    serviceChargeAmount = subtotal.greaterThan(0) ? roundRupiah(fixedService) : new D(0);
+  } else {
+    serviceChargePercent = new D(settings.serviceChargePercent);
+    serviceChargeAmount = roundRupiah(subtotal.times(serviceChargePercent).dividedBy(100));
+  }
 
   let taxPercent: Prisma.Decimal;
   let taxAmount: Prisma.Decimal;
@@ -187,6 +202,7 @@ export async function buildQuote(
     taxType,
     taxPercent,
     taxAmount,
+    serviceChargeType,
     serviceChargePercent,
     serviceChargeAmount,
     total,
@@ -209,6 +225,7 @@ export function serializeQuote(q: Quote) {
     taxType: q.taxType,
     taxPercent: q.taxPercent.toNumber(),
     taxAmount: q.taxAmount.toNumber(),
+    serviceChargeType: q.serviceChargeType,
     serviceChargePercent: q.serviceChargePercent.toNumber(),
     serviceChargeAmount: q.serviceChargeAmount.toNumber(),
     total: q.total.toNumber(),

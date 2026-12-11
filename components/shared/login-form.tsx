@@ -18,6 +18,7 @@ export function LoginForm({ area }: { area: "admin" | "cashier" }) {
   const params = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [redirecting, setRedirecting] = useState(false);
   const {
     register,
     handleSubmit,
@@ -31,13 +32,15 @@ export function LoginForm({ area }: { area: "admin" | "cashier" }) {
         method: "POST",
         json: values,
       });
+      setRedirecting(true);
       toast.success(`Selamat datang, ${res.user.name}!`);
       const next = params.get("next");
       const target =
         next && next.startsWith("/") && !next.startsWith("//") && next.startsWith(res.redirectTo) ? next : res.redirectTo;
+      // Navigasi langsung 1 kali tanpa router.refresh() ganda yang menggandakan waktu tunggu server
       router.replace(target);
-      router.refresh();
     } catch (e) {
+      setRedirecting(false);
       setServerError(e instanceof Error ? e.message : "Login gagal");
     }
   };
@@ -99,8 +102,8 @@ export function LoginForm({ area }: { area: "admin" | "cashier" }) {
                 </button>
               </div>
             </Field>
-            <Button type="submit" size="lg" className="mt-2 w-full" loading={isSubmitting}>
-              Masuk
+            <Button type="submit" size="lg" className="mt-2 w-full" loading={isSubmitting || redirecting}>
+              {redirecting ? "Membuka halaman..." : "Masuk"}
             </Button>
           </form>
           <p className="mt-6 text-center text-xs text-muted-foreground">

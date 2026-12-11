@@ -77,45 +77,73 @@ function isTimeInWindow(now: string, openTime: string, closeTime: string): boole
   return openTime < closeTime ? now >= openTime && now < closeTime : now >= openTime || now < closeTime;
 }
 
-export async function getSettings() {
+const SETTINGS_CACHE_TTL_MS = 15_000;
+type ResolvedSettings = Awaited<ReturnType<typeof fetchSettingsFromDb>>;
+let cachedSettings: { value: ResolvedSettings; expiresAt: number } | null = null;
+
+export function invalidateSettingsCache() {
+  cachedSettings = null;
+}
+
+async function fetchSettingsFromDb() {
+  const [foundBase, extraRows] = await Promise.all([
+    prisma.restaurantSetting.findUnique({ where: { id: 1 } }),
+    prisma
+      .$queryRaw<
+        Array<{
+          tax_type: string | null;
+          tax_fixed_amount: string | number | null;
+          service_charge_type: string | null;
+          service_charge_fixed_amount: string | number | null;
+          operating_shifts: unknown;
+        }>
+      >`SELECT tax_type, tax_fixed_amount, service_charge_type, service_charge_fixed_amount, operating_shifts FROM public.restaurant_settings WHERE id = 1 LIMIT 1`
+      .catch(() => []),
+  ]);
+
   const base =
-    (await prisma.restaurantSetting.findUnique({ where: { id: 1 } })) ??
+    foundBase ??
     (await prisma.restaurantSetting.upsert({
       where: { id: 1 },
       update: {},
       create: DEFAULT_SETTINGS,
     }));
 
-  // Baca kolom tambahan (tax_type, tax_fixed_amount, operating_shifts) secara aman
+  // Baca kolom tambahan (tax_type, tax_fixed_amount, service_charge_type, service_charge_fixed_amount, operating_shifts) secara aman
   let taxType: TaxType = "PERCENT";
   let taxFixedAmount = new Prisma.Decimal(0);
+  let serviceChargeType: TaxType = "PERCENT";
+  let serviceChargeFixedAmount = new Prisma.Decimal(0);
   let operatingShifts = parseOperatingShifts(DEFAULT_SHIFTS, base.openTime, base.closeTime);
 
-  try {
-    const extraRows = await prisma.$queryRaw<
-      Array<{
-        tax_type: string | null;
-        tax_fixed_amount: string | number | null;
-        operating_shifts: unknown;
-      }>
-    >`SELECT tax_type, tax_fixed_amount, operating_shifts FROM public.restaurant_settings WHERE id = 1 LIMIT 1`;
-
-    const extra = extraRows[0];
-    if (extra) {
-      taxType = extra.tax_type === "FIXED" ? "FIXED" : "PERCENT";
-      taxFixedAmount = new Prisma.Decimal(extra.tax_fixed_amount ?? 0);
-      operatingShifts = parseOperatingShifts(extra.operating_shifts, base.openTime, base.closeTime);
-    }
-  } catch {
-    // Fallback aman bila kolom belum tersedia pada lingkungan lain
+  const extra = extraRows[0];
+  if (extra) {
+    taxType = extra.tax_type === "FIXED" ? "FIXED" : "PERCENT";
+    taxFixedAmount = new Prisma.Decimal(extra.tax_fixed_amount ?? 0);
+    serviceChargeType = extra.service_charge_type === "FIXED" ? "FIXED" : "PERCENT";
+    serviceChargeFixedAmount = new Prisma.Decimal(extra.service_charge_fixed_amount ?? 0);
+    operatingShifts = parseOperatingShifts(extra.operating_shifts, base.openTime, base.closeTime);
   }
 
   return {
     ...base,
     taxType,
     taxFixedAmount,
+    serviceChargeType,
+    serviceChargeFixedAmount,
     operatingShifts,
   };
+}
+
+export async function getSettings() {
+  const now = Date.now();
+  if (cachedSettings && cachedSettings.expiresAt > now) {
+    return cachedSettings.value;
+  }
+
+  const value = await fetchSettingsFromDb();
+  cachedSettings = { value, expiresAt: now + SETTINGS_CACHE_TTL_MS };
+  return value;
 }
 
 export type Settings = Awaited<ReturnType<typeof getSettings>>;

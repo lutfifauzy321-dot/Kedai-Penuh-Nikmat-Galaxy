@@ -36,7 +36,9 @@ interface SettingsResponse {
     taxType: "PERCENT" | "FIXED";
     taxPercent: number;
     taxFixedAmount: number;
+    serviceChargeType: "PERCENT" | "FIXED";
     serviceChargePercent: number;
+    serviceChargeFixedAmount: number;
     isOpen: boolean;
     openTime: string;
     closeTime: string;
@@ -59,6 +61,20 @@ interface SettingsResponse {
   };
 }
 
+function formatThousandsId(value: unknown): string {
+  if (value === undefined || value === null || value === "") return "";
+  const digits = String(value).replace(/\D/g, "");
+  if (!digits) return "";
+  const num = Number(digits);
+  if (!Number.isFinite(num) || num === 0) return "";
+  return String(Math.floor(num)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
+function parseThousandsId(raw: string): number {
+  const digits = raw.replace(/\D/g, "");
+  return digits ? Number(digits) : 0;
+}
+
 export default function AdminSettingsPage() {
   const { data, isLoading, error, refresh, reload } = useApi<SettingsResponse>("/api/admin/settings");
 
@@ -73,7 +89,9 @@ export default function AdminSettingsPage() {
       taxType: "PERCENT",
       taxPercent: 10,
       taxFixedAmount: 0,
+      serviceChargeType: "PERCENT",
       serviceChargePercent: 0,
+      serviceChargeFixedAmount: 0,
       isOpen: true,
       openTime: "10:00",
       closeTime: "22:00",
@@ -116,7 +134,14 @@ export default function AdminSettingsPage() {
       taxType: data.settings.taxType === "FIXED" ? "FIXED" : "PERCENT",
       taxPercent: data.settings.taxPercent,
       taxFixedAmount: data.settings.taxFixedAmount ?? 0,
+      serviceChargeType:
+        data.settings.serviceChargeType === "FIXED"
+          ? "FIXED"
+          : data.settings.taxType === "FIXED"
+            ? "FIXED"
+            : "PERCENT",
       serviceChargePercent: data.settings.serviceChargePercent,
+      serviceChargeFixedAmount: data.settings.serviceChargeFixedAmount ?? 0,
       isOpen: data.settings.isOpen,
       openTime: data.settings.openTime,
       closeTime: data.settings.closeTime,
@@ -156,8 +181,14 @@ export default function AdminSettingsPage() {
   }
 
   const watchedMethods = form.watch("paymentMethods");
-  const watchedTaxType = form.watch("taxType") ?? "PERCENT";
+  const watchedChargeType = form.watch("taxType") ?? "PERCENT";
   const watchedTaxFixed = Number(form.watch("taxFixedAmount") ?? 0);
+  const watchedServiceFixed = Number(form.watch("serviceChargeFixedAmount") ?? 0);
+
+  const setChargeMode = (mode: "PERCENT" | "FIXED") => {
+    form.setValue("taxType", mode, { shouldDirty: true });
+    form.setValue("serviceChargeType", mode, { shouldDirty: true });
+  };
 
   return (
     <form onSubmit={onSubmit}>
@@ -237,28 +268,28 @@ export default function AdminSettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
-              {/* Pilihan Tipe Pajak (Persen atau Nominal Rupiah) */}
+              {/* Pilihan Tipe Pajak & Service Charge (Persen atau Nominal Rupiah) */}
               <div className="grid gap-3.5 rounded-xl border bg-background p-3.5">
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-foreground">Tipe Pajak / PB1</p>
+                    <p className="text-sm font-bold text-foreground">Tipe Pajak &amp; Service Charge</p>
                     <p className="text-xs text-muted-foreground">
-                      Pilih perhitungan pajak persen (%) atau nominal tetap (Rp).
+                      Pilih perhitungan pajak dan service charge dalam persen (%) atau nominal tetap (Rp).
                     </p>
                   </div>
                   <div
                     role="radiogroup"
-                    aria-label="Pilih tipe perhitungan pajak"
+                    aria-label="Pilih tipe perhitungan pajak dan service charge"
                     className="inline-flex shrink-0 self-start rounded-full border border-border bg-card p-0.5 sm:self-center"
                   >
                     <button
                       type="button"
                       role="radio"
-                      aria-checked={watchedTaxType === "PERCENT"}
-                      onClick={() => form.setValue("taxType", "PERCENT", { shouldDirty: true })}
+                      aria-checked={watchedChargeType === "PERCENT"}
+                      onClick={() => setChargeMode("PERCENT")}
                       className={cn(
                         "rounded-full px-3 py-1 text-xs font-bold transition",
-                        watchedTaxType === "PERCENT"
+                        watchedChargeType === "PERCENT"
                           ? "bg-brand text-white shadow-xs"
                           : "text-muted-foreground hover:text-foreground",
                       )}
@@ -268,11 +299,11 @@ export default function AdminSettingsPage() {
                     <button
                       type="button"
                       role="radio"
-                      aria-checked={watchedTaxType === "FIXED"}
-                      onClick={() => form.setValue("taxType", "FIXED", { shouldDirty: true })}
+                      aria-checked={watchedChargeType === "FIXED"}
+                      onClick={() => setChargeMode("FIXED")}
                       className={cn(
                         "rounded-full px-3 py-1 text-xs font-bold transition",
-                        watchedTaxType === "FIXED"
+                        watchedChargeType === "FIXED"
                           ? "bg-brand text-white shadow-xs"
                           : "text-muted-foreground hover:text-foreground",
                       )}
@@ -283,58 +314,103 @@ export default function AdminSettingsPage() {
                 </div>
 
                 <div className="grid items-start gap-3 sm:grid-cols-2">
-                  {watchedTaxType === "PERCENT" ? (
-                    <Field
-                      label="Pajak / PB1 (%)"
-                      hint="Isi 0 jika tidak mengenakan pajak."
-                      error={form.formState.errors.taxPercent?.message}
-                    >
-                      <Input
-                        type="number"
-                        step="0.5"
-                        min={0}
-                        max={100}
-                        {...form.register("taxPercent")}
-                      />
-                    </Field>
-                  ) : (
-                    <Field
-                      label="Pajak / PB1 (Rupiah)"
-                      hint={
-                        watchedTaxFixed > 0
-                          ? `Dikenakan tetap ${formatRupiah(watchedTaxFixed)} per pesanan.`
-                          : "Isi 0 jika tidak mengenakan pajak."
-                      }
-                      error={form.formState.errors.taxFixedAmount?.message}
-                    >
-                      <div className="relative">
-                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-bold text-muted-foreground">
-                          Rp
-                        </span>
+                  {watchedChargeType === "PERCENT" ? (
+                    <>
+                      <Field
+                        label="Pajak / PB1 (%)"
+                        hint="Isi 0 jika tidak mengenakan pajak."
+                        error={form.formState.errors.taxPercent?.message}
+                      >
                         <Input
                           type="number"
-                          step="500"
+                          step="0.5"
                           min={0}
-                          className="pl-9"
-                          {...form.register("taxFixedAmount")}
+                          max={100}
+                          placeholder="0"
+                          {...form.register("taxPercent")}
                         />
-                      </div>
-                    </Field>
-                  )}
+                      </Field>
 
-                  <Field
-                    label="Service Charge (%)"
-                    hint="Isi 0 jika tanpa service charge."
-                    error={form.formState.errors.serviceChargePercent?.message}
-                  >
-                    <Input
-                      type="number"
-                      step="0.5"
-                      min={0}
-                      max={100}
-                      {...form.register("serviceChargePercent")}
-                    />
-                  </Field>
+                      <Field
+                        label="Service Charge (%)"
+                        hint="Isi 0 jika tanpa service charge."
+                        error={form.formState.errors.serviceChargePercent?.message}
+                      >
+                        <Input
+                          type="number"
+                          step="0.5"
+                          min={0}
+                          max={100}
+                          placeholder="0"
+                          {...form.register("serviceChargePercent")}
+                        />
+                      </Field>
+                    </>
+                  ) : (
+                    <>
+                      <Field
+                        label="Pajak / PB1 (Rupiah)"
+                        hint={
+                          watchedTaxFixed > 0
+                            ? `Dikenakan tetap ${formatRupiah(watchedTaxFixed)} per pesanan.`
+                            : "Isi 0 jika tidak mengenakan pajak."
+                        }
+                        error={form.formState.errors.taxFixedAmount?.message}
+                      >
+                        <Controller
+                          control={form.control}
+                          name="taxFixedAmount"
+                          render={({ field }) => (
+                            <div className="relative">
+                              <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                                Rp
+                              </span>
+                              <Input
+                                type="text"
+                                inputMode="numeric"
+                                placeholder="0"
+                                className="tabular-nums pl-10 font-semibold"
+                                value={formatThousandsId(field.value)}
+                                onChange={(e) => field.onChange(parseThousandsId(e.target.value))}
+                                onBlur={field.onBlur}
+                              />
+                            </div>
+                          )}
+                        />
+                      </Field>
+
+                      <Field
+                        label="Service Charge (Rupiah)"
+                        hint={
+                          watchedServiceFixed > 0
+                            ? `Dikenakan tetap ${formatRupiah(watchedServiceFixed)} per pesanan.`
+                            : "Isi 0 jika tanpa service charge."
+                        }
+                        error={form.formState.errors.serviceChargeFixedAmount?.message}
+                      >
+                        <Controller
+                          control={form.control}
+                          name="serviceChargeFixedAmount"
+                          render={({ field }) => (
+                            <div className="relative">
+                              <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                                Rp
+                              </span>
+                              <Input
+                                type="text"
+                                inputMode="numeric"
+                                placeholder="0"
+                                className="tabular-nums pl-10 font-semibold"
+                                value={formatThousandsId(field.value)}
+                                onChange={(e) => field.onChange(parseThousandsId(e.target.value))}
+                                onBlur={field.onBlur}
+                              />
+                            </div>
+                          )}
+                        />
+                      </Field>
+                    </>
+                  )}
                 </div>
               </div>
 

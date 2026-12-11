@@ -330,7 +330,11 @@ export function CheckoutView({
                     </div>
                     {quote.serviceChargeAmount > 0 && (
                       <div className="flex justify-between text-[#5E4E4B]">
-                        <span>Service Charge ({quote.serviceChargePercent}%)</span>
+                        <span>
+                          {quote.serviceChargeType === "FIXED" || quote.serviceChargePercent <= 0
+                            ? "Service Charge"
+                            : `Service Charge (${quote.serviceChargePercent}%)`}
+                        </span>
                         <span className="tabular-nums font-semibold text-[#252525]">
                           {formatRupiah(quote.serviceChargeAmount)}
                         </span>
@@ -338,7 +342,11 @@ export function CheckoutView({
                     )}
                     {quote.taxAmount > 0 && (
                       <div className="flex justify-between text-[#5E4E4B]">
-                        <span>Pajak ({quote.taxPercent}%)</span>
+                        <span>
+                          {quote.taxType === "FIXED" || quote.taxPercent <= 0
+                            ? "Pajak"
+                            : `Pajak (${quote.taxPercent}%)`}
+                        </span>
                         <span className="tabular-nums font-semibold text-[#252525]">
                           {formatRupiah(quote.taxAmount)}
                         </span>

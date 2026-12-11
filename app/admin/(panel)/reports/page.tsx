@@ -156,7 +156,7 @@ export default function AdminReportsPage() {
 
       {/* Filter Bar */}
       <Card className="mb-6">
-        <CardContent className="flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between">
+        <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
           <Tabs value={granularity} onValueChange={(v) => setGranularity(v as Granularity)}>
             <TabsList className="w-full sm:w-auto">
               <TabsTrigger value="daily" className="flex-1 sm:flex-initial">Harian</TabsTrigger>

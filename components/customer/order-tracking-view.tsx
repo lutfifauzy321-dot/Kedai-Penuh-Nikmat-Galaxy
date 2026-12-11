@@ -311,83 +311,87 @@ export function OrderTrackingView({
                   order.status === "CANCELLED" && "md:col-span-2 md:mx-auto md:w-full md:max-w-2xl",
                 )}
               >
-              <h3 className="mb-2.5 flex items-center gap-2 font-sans text-sm font-extrabold text-[#252525]">
-                <UtensilsCrossed className="size-4 text-[#C91F28]" />
-                Daftar Pesanan ({order.itemCount} item)
-              </h3>
+                <h3 className="mb-2.5 flex items-center gap-2 font-sans text-sm font-extrabold text-[#252525]">
+                  <UtensilsCrossed className="size-4 text-[#C91F28]" />
+                  Daftar Pesanan ({order.itemCount} item)
+                </h3>
 
-              {order.payment?.isSimulated && (
-                <div className="mb-3 flex items-center gap-2 rounded-xl border border-dashed border-amber-300 bg-warning-soft/60 px-3 py-2 text-[11px] font-medium text-warning">
-                  <AlertTriangle className="size-3.5 shrink-0" />
-                  <span>Transaksi mode simulasi development, bukan pembayaran nyata.</span>
-                </div>
-              )}
+                {order.payment?.isSimulated && (
+                  <div className="mb-3 flex items-center gap-2 rounded-xl border border-dashed border-amber-300 bg-warning-soft/60 px-3 py-2 text-[11px] font-medium text-warning">
+                    <AlertTriangle className="size-3.5 shrink-0" />
+                    <span>Transaksi mode simulasi development, bukan pembayaran nyata.</span>
+                  </div>
+                )}
 
-              <div className="divide-y divide-[#F3E4DE]">
-                {order.items.map((it) => (
-                  <div key={it.id} className="flex items-start justify-between gap-3 py-2.5 text-[13px]">
-                    <div>
-                      <p className="font-bold text-[#252525]">
-                        <span className="tabular-nums mr-1.5 inline-flex size-5 items-center justify-center rounded-md bg-[#FDECE7] text-[11px] font-bold text-[#C91F28]">
-                          {it.quantity}
-                        </span>
-                        {it.name}
-                        {it.variantName ? ` (${it.variantName})` : ""}
-                      </p>
-                      {it.addons.length > 0 && (
-                        <p className="mt-0.5 text-[11.5px] text-[#777777]">
-                          + {it.addons.map((a) => a.name).join(", ")}
+                <div className="divide-y divide-[#F3E4DE]">
+                  {order.items.map((it) => (
+                    <div key={it.id} className="flex items-start justify-between gap-3 py-2.5 text-[13px]">
+                      <div>
+                        <p className="font-bold text-[#252525]">
+                          <span className="tabular-nums mr-1.5 inline-flex size-5 items-center justify-center rounded-md bg-[#FDECE7] text-[11px] font-bold text-[#C91F28]">
+                            {it.quantity}
+                          </span>
+                          {it.name}
+                          {it.variantName ? ` (${it.variantName})` : ""}
                         </p>
-                      )}
-                      {it.notes && (
-                        <p className="mt-0.5 text-[11.5px] italic text-[#777777]">
-                          Catatan: {it.notes}
-                        </p>
-                      )}
+                        {it.addons.length > 0 && (
+                          <p className="mt-0.5 text-[11.5px] text-[#777777]">
+                            + {it.addons.map((a) => a.name).join(", ")}
+                          </p>
+                        )}
+                        {it.notes && (
+                          <p className="mt-0.5 text-[11.5px] italic text-[#777777]">
+                            Catatan: {it.notes}
+                          </p>
+                        )}
+                      </div>
+                      <span className="tabular-nums shrink-0 font-bold text-[#252525]">
+                        {formatRupiah(it.lineTotal)}
+                      </span>
                     </div>
-                    <span className="tabular-nums shrink-0 font-bold text-[#252525]">
-                      {formatRupiah(it.lineTotal)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {order.notes && (
-                <p className="mt-2 rounded-xl bg-[#FFF5F1] px-3 py-2 text-xs text-[#6E5C58]">
-                  <strong className="text-[#252525]">Catatan pesanan:</strong> {order.notes}
-                </p>
-              )}
-
-              <div className="mt-3 grid gap-1 border-t border-[#F0DFD9] pt-3 text-xs">
-                <div className="flex justify-between text-[#777777]">
-                  <span>Subtotal</span>
-                  <span className="tabular-nums font-semibold text-[#252525]">
-                    {formatRupiah(order.subtotal)}
-                  </span>
+                  ))}
                 </div>
-                {order.serviceChargeAmount > 0 && (
+
+                {order.notes && (
+                  <p className="mt-2 rounded-xl bg-[#FFF5F1] px-3 py-2 text-xs text-[#6E5C58]">
+                    <strong className="text-[#252525]">Catatan pesanan:</strong> {order.notes}
+                  </p>
+                )}
+
+                <div className="mt-3 grid gap-1 border-t border-[#F0DFD9] pt-3 text-xs">
                   <div className="flex justify-between text-[#777777]">
-                    <span>Service Charge ({order.serviceChargePercent}%)</span>
+                    <span>Subtotal</span>
                     <span className="tabular-nums font-semibold text-[#252525]">
-                      {formatRupiah(order.serviceChargeAmount)}
+                      {formatRupiah(order.subtotal)}
                     </span>
                   </div>
-                )}
-                {order.taxAmount > 0 && (
-                  <div className="flex justify-between text-[#777777]">
-                    <span>Pajak ({order.taxPercent}%)</span>
-                    <span className="tabular-nums font-semibold text-[#252525]">
-                      {formatRupiah(order.taxAmount)}
+                  {order.serviceChargeAmount > 0 && (
+                    <div className="flex justify-between text-[#777777]">
+                      <span>
+                        {order.serviceChargePercent > 0
+                          ? `Service Charge (${order.serviceChargePercent}%)`
+                          : "Service Charge"}
+                      </span>
+                      <span className="tabular-nums font-semibold text-[#252525]">
+                        {formatRupiah(order.serviceChargeAmount)}
+                      </span>
+                    </div>
+                  )}
+                  {order.taxAmount > 0 && (
+                    <div className="flex justify-between text-[#777777]">
+                      <span>{order.taxPercent > 0 ? `Pajak (${order.taxPercent}%)` : "Pajak"}</span>
+                      <span className="tabular-nums font-semibold text-[#252525]">
+                        {formatRupiah(order.taxAmount)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="mt-1 flex items-baseline justify-between border-t border-[#F0DFD9] pt-2 text-sm font-extrabold text-[#252525]">
+                    <span>Total Pembayaran</span>
+                    <span className="tabular-nums text-base text-[#C91F28]">
+                      {formatRupiah(order.total)}
                     </span>
                   </div>
-                )}
-                <div className="mt-1 flex items-baseline justify-between border-t border-[#F0DFD9] pt-2 text-sm font-extrabold text-[#252525]">
-                  <span>Total Pembayaran</span>
-                  <span className="tabular-nums text-base text-[#C91F28]">
-                    {formatRupiah(order.total)}
-                  </span>
                 </div>
-              </div>
               </section>
             </div>
 

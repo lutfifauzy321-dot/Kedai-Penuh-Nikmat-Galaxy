@@ -43,7 +43,11 @@ export const POST = handle(async (req) => {
 
   const role = profile.role as SessionRole;
   resetRateLimit(key);
-  await prisma.user.update({ where: { id: profile.id }, data: { lastLoginAt: new Date() } }).catch(() => {});
+
+  // Perbarui lastLoginAt secara non-blocking agar respon login langsung kembali tanpa jeda DB tambahan
+  void prisma.user
+    .update({ where: { id: profile.id }, data: { lastLoginAt: new Date() } })
+    .catch(() => {});
 
   return ok({
     user: { id: profile.id, name: profile.name, role },

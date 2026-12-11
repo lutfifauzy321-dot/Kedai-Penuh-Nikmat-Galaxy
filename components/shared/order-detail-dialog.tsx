@@ -131,8 +131,8 @@ export function OrderDetailDialog({
         ${itemsHtml}
         <hr/>
         <div class="row"><span>Subtotal</span><span>${formatRupiah(order.subtotal)}</span></div>
-        ${order.serviceChargeAmount > 0 ? `<div class="row"><span>Service (${order.serviceChargePercent}%)</span><span>${formatRupiah(order.serviceChargeAmount)}</span></div>` : ""}
-        ${order.taxAmount > 0 ? `<div class="row"><span>Pajak (${order.taxPercent}%)</span><span>${formatRupiah(order.taxAmount)}</span></div>` : ""}
+        ${order.serviceChargeAmount > 0 ? `<div class="row"><span>${order.serviceChargePercent > 0 ? `Service (${order.serviceChargePercent}%)` : "Service Charge"}</span><span>${formatRupiah(order.serviceChargeAmount)}</span></div>` : ""}
+        ${order.taxAmount > 0 ? `<div class="row"><span>${order.taxPercent > 0 ? `Pajak (${order.taxPercent}%)` : "Pajak"}</span><span>${formatRupiah(order.taxAmount)}</span></div>` : ""}
         <div class="row" style="font-weight:bold;font-size:14px;margin-top:6px;">
           <span>TOTAL</span><span>${formatRupiah(order.total)}</span>
         </div>
@@ -280,7 +280,11 @@ export function OrderDetailDialog({
                   </div>
                   {order.serviceChargeAmount > 0 && (
                     <div className="flex justify-between text-muted-foreground">
-                      <span>Service Charge ({order.serviceChargePercent}%)</span>
+                      <span>
+                        {order.serviceChargePercent > 0
+                          ? `Service Charge (${order.serviceChargePercent}%)`
+                          : "Service Charge"}
+                      </span>
                       <span className="tabular">{formatRupiah(order.serviceChargeAmount)}</span>
                     </div>
                   )}
