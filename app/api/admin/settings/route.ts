@@ -25,11 +25,14 @@ export const GET = handle(async () => {
       logoUrl: settings.logoUrl,
       address: settings.address,
       phone: settings.phone,
+      taxType: settings.taxType,
       taxPercent: toNumber(settings.taxPercent),
+      taxFixedAmount: toNumber(settings.taxFixedAmount),
       serviceChargePercent: toNumber(settings.serviceChargePercent),
       isOpen: settings.isOpen,
       openTime: settings.openTime,
       closeTime: settings.closeTime,
+      operatingShifts: settings.operatingShifts,
       enforceOperatingHours: settings.enforceOperatingHours,
       paymentExpiryMinutes: settings.paymentExpiryMinutes,
       closedMessage: settings.closedMessage,
@@ -53,6 +56,13 @@ export const PUT = handle(async (req) => {
   await requireApiUser(["ADMIN"]);
   const input = await parseJson(req, settingsSchema);
 
+  const activeShifts = input.operatingShifts.filter((s) => s.isActive);
+  const derivedOpen = activeShifts[0]?.openTime ?? input.operatingShifts[0]?.openTime ?? input.openTime;
+  const derivedClose =
+    activeShifts[activeShifts.length - 1]?.closeTime ??
+    input.operatingShifts[input.operatingShifts.length - 1]?.closeTime ??
+    input.closeTime;
+
   await prisma.$transaction(async (tx) => {
     await tx.restaurantSetting.upsert({
       where: { id: 1 },
@@ -65,8 +75,8 @@ export const PUT = handle(async (req) => {
         taxPercent: new D(input.taxPercent),
         serviceChargePercent: new D(input.serviceChargePercent),
         isOpen: input.isOpen,
-        openTime: input.openTime,
-        closeTime: input.closeTime,
+        openTime: derivedOpen,
+        closeTime: derivedClose,
         enforceOperatingHours: input.enforceOperatingHours,
         paymentExpiryMinutes: input.paymentExpiryMinutes,
         closedMessage: input.closedMessage,
@@ -81,13 +91,22 @@ export const PUT = handle(async (req) => {
         taxPercent: new D(input.taxPercent),
         serviceChargePercent: new D(input.serviceChargePercent),
         isOpen: input.isOpen,
-        openTime: input.openTime,
-        closeTime: input.closeTime,
+        openTime: derivedOpen,
+        closeTime: derivedClose,
         enforceOperatingHours: input.enforceOperatingHours,
         paymentExpiryMinutes: input.paymentExpiryMinutes,
         closedMessage: input.closedMessage,
       },
     });
+
+    const shiftsJson = JSON.stringify(input.operatingShifts);
+    await tx.$executeRaw`
+      UPDATE public.restaurant_settings
+      SET tax_type = ${input.taxType},
+          tax_fixed_amount = ${input.taxFixedAmount},
+          operating_shifts = ${shiftsJson}::jsonb
+      WHERE id = 1
+    `;
 
     for (const pm of input.paymentMethods) {
       await tx.paymentMethod.updateMany({

@@ -7,6 +7,7 @@ import { formatDateTime, formatRupiah } from "@/lib/utils";
 import type { OrderDTO, Paginated } from "@/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -95,11 +96,14 @@ export default function CashierHistoryPage() {
             </SelectContent>
           </Select>
 
-          <Input
-            type="date"
+          <DatePicker
             value={date}
-            onChange={(e) => {
-              setDate(e.target.value);
+            clearable
+            align="right"
+            placeholder="Pilih tanggal"
+            aria-label="Filter tanggal transaksi"
+            onChange={(val) => {
+              setDate(val);
               setPage(1);
             }}
           />

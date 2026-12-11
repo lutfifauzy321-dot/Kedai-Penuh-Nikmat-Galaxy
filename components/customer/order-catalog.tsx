@@ -45,10 +45,13 @@ interface StorefrontProps {
     logoUrl: string | null;
     address: string | null;
     phone: string | null;
+    taxType?: "PERCENT" | "FIXED";
     taxPercent: number;
+    taxFixedAmount?: number;
     serviceChargePercent: number;
     openTime: string;
     closeTime: string;
+    operatingHoursSummary?: string;
     isOpen: boolean;
     closedMessage: string | null;
   };
@@ -389,7 +392,7 @@ export function OrderCatalog({ table, restaurant, categories, menus }: Storefron
             </p>
           )}
           <p className="mt-0.5 text-[11.5px] text-[#777777]">
-            Jam Buka {restaurant.openTime} - {restaurant.closeTime} WIB
+            Jam Buka {restaurant.operatingHoursSummary ?? `${restaurant.openTime} - ${restaurant.closeTime} WIB`}
             {restaurant.phone ? ` · ${restaurant.phone}` : ""}
           </p>
         </div>
@@ -549,7 +552,9 @@ export function OrderCatalog({ table, restaurant, categories, menus }: Storefron
         open={cartOpen}
         onOpenChange={setCartOpen}
         tableName={table.name}
+        taxType={restaurant.taxType}
         taxPercent={restaurant.taxPercent}
+        taxFixedAmount={restaurant.taxFixedAmount}
         serviceChargePercent={restaurant.serviceChargePercent}
         restaurantOpen={restaurant.isOpen}
       />

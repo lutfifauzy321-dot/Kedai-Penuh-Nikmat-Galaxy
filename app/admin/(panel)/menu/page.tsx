@@ -268,7 +268,11 @@ export default function AdminMenuPage() {
         title="Manajemen Menu"
         description="Kelola daftar makanan, minuman, foto produk, varian level/porsi, add-on, dan ketersediaan stok."
         actions={
-          <Button onClick={openCreate}>
+          <Button
+            variant="outline"
+            onClick={openCreate}
+            className="rounded-full border-[#F3D8D4] bg-white px-5 font-bold text-[#C91F28] shadow-[0_6px_18px_rgba(120,20,25,0.16)] hover:border-[#C91F28] hover:bg-[#FFF5F3] hover:text-[#A8161E]"
+          >
             <Plus /> Tambah Menu
           </Button>
         }
@@ -276,8 +280,8 @@ export default function AdminMenuPage() {
 
       {/* Filter Bar */}
       <Card className="mb-4">
-        <CardContent className="grid gap-3 p-4 sm:grid-cols-[1fr_200px_180px]">
-          <div className="relative">
+        <CardContent className="grid gap-3 p-4 sm:grid-cols-2 md:grid-cols-[1fr_190px_170px]">
+          <div className="relative sm:col-span-2 md:col-span-1">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
@@ -365,120 +369,229 @@ export default function AdminMenuPage() {
             />
           ) : (
             <>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Menu</TableHead>
-                    <TableHead>Kategori</TableHead>
-                    <TableHead>Harga Dasar</TableHead>
-                    <TableHead>Stok</TableHead>
-                    <TableHead>Varian & Add-on</TableHead>
-                    <TableHead>Ketersediaan</TableHead>
-                    <TableHead className="text-right">Aksi</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.data.map((m) => (
-                    <TableRow key={m.id}>
-                      <TableCell>
-                        <div className="flex items-center gap-3">
-                          <MenuImage
-                            src={m.imageUrl}
-                            alt={m.name}
-                            className="size-12 shrink-0 rounded-xl border"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5 font-bold">
-                              <span>{m.name}</span>
-                              {m.isRecommended && (
-                                <Badge variant="brand" className="text-[10px]">
-                                  <Flame className="size-3" /> Andalan
-                                </Badge>
-                              )}
-                              {!m.isActive && (
-                                <Badge variant="muted" className="text-[10px]">
-                                  Disembunyikan
-                                </Badge>
+              {/* Kartu Menu Ramah Sentuh untuk Mobile & iPad (tanpa kolom terpotong) */}
+              <div className="grid gap-3 p-3.5 sm:p-4 md:grid-cols-2 lg:hidden">
+                {data.data.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-[#F3E4DE] bg-[#FFFDFC] p-3.5 shadow-[0_2px_10px_rgba(120,40,30,0.04)]"
+                  >
+                    <div className="flex items-start gap-3">
+                      <MenuImage
+                        src={m.imageUrl}
+                        alt={m.name}
+                        className="size-16 shrink-0 rounded-xl border border-[#F3E4DE]"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <h3 className="font-sans text-sm font-bold text-[#252525]">{m.name}</h3>
+                          {m.isRecommended && (
+                            <Badge variant="brand" className="text-[10px]">
+                              <Flame className="size-3" /> Andalan
+                            </Badge>
+                          )}
+                          {!m.isActive && (
+                            <Badge variant="muted" className="text-[10px]">
+                              Disembunyikan
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <Badge variant="secondary" className="text-[11px]">
+                            {m.categoryName}
+                          </Badge>
+                          <span className="tabular-nums text-sm font-extrabold text-[#C91F28]">
+                            {formatRupiah(m.price)}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11.5px] text-[#7D6A66]">
+                          {m.variants.length} varian · {m.addons.length} add-on
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Baris Stok + Tombol +Stok */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FFF6F3] px-3 py-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-[#5E4E4B]">Stok:</span>
+                        {m.stock === null ? (
+                          <Badge variant="secondary">Tak Terbatas</Badge>
+                        ) : m.stock <= 0 ? (
+                          <Badge variant="danger">0 porsi</Badge>
+                        ) : m.stock <= 5 ? (
+                          <Badge variant="warning">{m.stock} porsi</Badge>
+                        ) : (
+                          <Badge variant="success">{m.stock} porsi</Badge>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 rounded-full bg-white px-2.5 text-xs"
+                        onClick={() => {
+                          setStockTarget(m);
+                          setAddStockQty("10");
+                        }}
+                      >
+                        <PackagePlus className="size-3.5" /> + Stok
+                      </Button>
+                    </div>
+
+                    {/* Baris Ketersediaan + Edit / Hapus */}
+                    <div className="flex items-center justify-between gap-2 border-t border-[#F3E4DE] pt-2.5">
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={m.isAvailable}
+                          onCheckedChange={(checked) =>
+                            handleQuickToggle(m, { isAvailable: checked })
+                          }
+                        />
+                        <Badge variant={m.isAvailable ? "success" : "danger"}>
+                          {m.isAvailable ? "Tersedia" : "Habis"}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-8 rounded-full px-3 text-xs"
+                          onClick={() => openEdit(m)}
+                        >
+                          <Pencil className="size-3.5" /> Edit
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="icon-sm"
+                          className="size-8 rounded-full text-destructive hover:bg-red-50"
+                          onClick={() => setDeleteTarget(m)}
+                          title="Hapus menu"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Tabel Lengkap Khusus Desktop (lg+) */}
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Menu</TableHead>
+                      <TableHead>Kategori</TableHead>
+                      <TableHead>Harga Dasar</TableHead>
+                      <TableHead>Stok</TableHead>
+                      <TableHead>Varian & Add-on</TableHead>
+                      <TableHead>Ketersediaan</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.data.map((m) => (
+                      <TableRow key={m.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <MenuImage
+                              src={m.imageUrl}
+                              alt={m.name}
+                              className="size-12 shrink-0 rounded-xl border"
+                            />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5 font-bold">
+                                <span>{m.name}</span>
+                                {m.isRecommended && (
+                                  <Badge variant="brand" className="text-[10px]">
+                                    <Flame className="size-3" /> Andalan
+                                  </Badge>
+                                )}
+                                {!m.isActive && (
+                                  <Badge variant="muted" className="text-[10px]">
+                                    Disembunyikan
+                                  </Badge>
+                                )}
+                              </div>
+                              {m.description && (
+                                <p className="line-clamp-1 max-w-xs text-xs text-muted-foreground">
+                                  {m.description}
+                                </p>
                               )}
                             </div>
-                            {m.description && (
-                              <p className="line-clamp-1 max-w-xs text-xs text-muted-foreground">
-                                {m.description}
-                              </p>
-                            )}
                           </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">{m.categoryName}</Badge>
-                      </TableCell>
-                      <TableCell className="tabular font-bold">{formatRupiah(m.price)}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5">
-                          {m.stock === null ? (
-                            <Badge variant="secondary">Tak Terbatas</Badge>
-                          ) : m.stock <= 0 ? (
-                            <Badge variant="danger">0 porsi</Badge>
-                          ) : m.stock <= 5 ? (
-                            <Badge variant="warning">{m.stock} porsi</Badge>
-                          ) : (
-                            <Badge variant="success">{m.stock} porsi</Badge>
-                          )}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                            onClick={() => {
-                              setStockTarget(m);
-                              setAddStockQty("10");
-                            }}
-                            title="Tambah stok menu"
-                          >
-                            <PackagePlus className="size-3.5" /> + Stok
-                          </Button>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
-                          <span>{m.variants.length} varian</span>
-                          <span>·</span>
-                          <span>{m.addons.length} add-on</span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={m.isAvailable}
-                            onCheckedChange={(checked) =>
-                              handleQuickToggle(m, { isAvailable: checked })
-                            }
-                          />
-                          <Badge variant={m.isAvailable ? "success" : "danger"}>
-                            {m.isAvailable ? "Tersedia" : "Habis"}
-                          </Badge>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          <Button variant="outline" size="sm" onClick={() => openEdit(m)}>
-                            <Pencil /> Edit
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="icon-sm"
-                            className="text-destructive hover:bg-red-50"
-                            onClick={() => setDeleteTarget(m)}
-                            title="Hapus menu"
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">{m.categoryName}</Badge>
+                        </TableCell>
+                        <TableCell className="tabular font-bold">{formatRupiah(m.price)}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            {m.stock === null ? (
+                              <Badge variant="secondary">Tak Terbatas</Badge>
+                            ) : m.stock <= 0 ? (
+                              <Badge variant="danger">0 porsi</Badge>
+                            ) : m.stock <= 5 ? (
+                              <Badge variant="warning">{m.stock} porsi</Badge>
+                            ) : (
+                              <Badge variant="success">{m.stock} porsi</Badge>
+                            )}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              onClick={() => {
+                                setStockTarget(m);
+                                setAddStockQty("10");
+                              }}
+                              title="Tambah stok menu"
+                            >
+                              <PackagePlus className="size-3.5" /> + Stok
+                            </Button>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
+                            <span>{m.variants.length} varian</span>
+                            <span>·</span>
+                            <span>{m.addons.length} add-on</span>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              checked={m.isAvailable}
+                              onCheckedChange={(checked) =>
+                                handleQuickToggle(m, { isAvailable: checked })
+                              }
+                            />
+                            <Badge variant={m.isAvailable ? "success" : "danger"}>
+                              {m.isAvailable ? "Tersedia" : "Habis"}
+                            </Badge>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button variant="outline" size="sm" onClick={() => openEdit(m)}>
+                              <Pencil /> Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              className="text-destructive hover:bg-red-50"
+                              onClick={() => setDeleteTarget(m)}
+                              title="Hapus menu"
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
 
               <Pagination
                 page={data.page}

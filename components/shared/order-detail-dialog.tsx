@@ -286,7 +286,7 @@ export function OrderDetailDialog({
                   )}
                   {order.taxAmount > 0 && (
                     <div className="flex justify-between text-muted-foreground">
-                      <span>Pajak ({order.taxPercent}%)</span>
+                      <span>{order.taxPercent > 0 ? `Pajak (${order.taxPercent}%)` : "Pajak"}</span>
                       <span className="tabular">{formatRupiah(order.taxAmount)}</span>
                     </div>
                   )}

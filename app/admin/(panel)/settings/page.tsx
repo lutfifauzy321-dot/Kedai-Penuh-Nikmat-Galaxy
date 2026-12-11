@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CreditCard, Save, ShieldAlert, Store } from "lucide-react";
+import { Clock, CreditCard, Plus, Save, ShieldAlert, Store, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useApi } from "@/hooks/use-api";
 import { apiFetch } from "@/lib/fetcher";
+import { cn, formatRupiah } from "@/lib/utils";
 import { settingsSchema, type SettingsInput } from "@/lib/validations";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +19,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState, PageHeader } from "@/components/shared/common";
 import { ImageUploader } from "@/components/shared/image-uploader";
 
+interface OperatingShiftDTO {
+  name: string;
+  openTime: string;
+  closeTime: string;
+  isActive: boolean;
+}
+
 interface SettingsResponse {
   settings: {
     restaurantName: string;
@@ -25,11 +33,14 @@ interface SettingsResponse {
     logoUrl: string | null;
     address: string | null;
     phone: string | null;
+    taxType: "PERCENT" | "FIXED";
     taxPercent: number;
+    taxFixedAmount: number;
     serviceChargePercent: number;
     isOpen: boolean;
     openTime: string;
     closeTime: string;
+    operatingShifts: OperatingShiftDTO[];
     enforceOperatingHours: boolean;
     paymentExpiryMinutes: number;
     closedMessage: string | null;
@@ -59,11 +70,17 @@ export default function AdminSettingsPage() {
       logoUrl: null,
       address: "",
       phone: "",
+      taxType: "PERCENT",
       taxPercent: 10,
+      taxFixedAmount: 0,
       serviceChargePercent: 0,
       isOpen: true,
       openTime: "10:00",
       closeTime: "22:00",
+      operatingShifts: [
+        { name: "Shift Pagi", openTime: "10:00", closeTime: "16:00", isActive: true },
+        { name: "Shift Sore", openTime: "16:00", closeTime: "22:00", isActive: true },
+      ],
       enforceOperatingHours: false,
       paymentExpiryMinutes: 15,
       closedMessage: "",
@@ -71,19 +88,39 @@ export default function AdminSettingsPage() {
     },
   });
 
+  const shiftsArray = useFieldArray({
+    control: form.control,
+    name: "operatingShifts",
+  });
+
   useEffect(() => {
     if (!data) return;
+    const shifts =
+      data.settings.operatingShifts && data.settings.operatingShifts.length > 0
+        ? data.settings.operatingShifts
+        : [
+            {
+              name: "Shift Utama",
+              openTime: data.settings.openTime || "10:00",
+              closeTime: data.settings.closeTime || "22:00",
+              isActive: true,
+            },
+          ];
+
     form.reset({
       restaurantName: data.settings.restaurantName,
       tagline: data.settings.tagline ?? "",
       logoUrl: data.settings.logoUrl,
       address: data.settings.address ?? "",
       phone: data.settings.phone ?? "",
+      taxType: data.settings.taxType === "FIXED" ? "FIXED" : "PERCENT",
       taxPercent: data.settings.taxPercent,
+      taxFixedAmount: data.settings.taxFixedAmount ?? 0,
       serviceChargePercent: data.settings.serviceChargePercent,
       isOpen: data.settings.isOpen,
       openTime: data.settings.openTime,
       closeTime: data.settings.closeTime,
+      operatingShifts: shifts,
       enforceOperatingHours: data.settings.enforceOperatingHours,
       paymentExpiryMinutes: data.settings.paymentExpiryMinutes,
       closedMessage: data.settings.closedMessage ?? "",
@@ -119,14 +156,21 @@ export default function AdminSettingsPage() {
   }
 
   const watchedMethods = form.watch("paymentMethods");
+  const watchedTaxType = form.watch("taxType") ?? "PERCENT";
+  const watchedTaxFixed = Number(form.watch("taxFixedAmount") ?? 0);
 
   return (
     <form onSubmit={onSubmit}>
       <PageHeader
         title="Pengaturan Restoran"
-        description="Konfigurasi identitas Kedai Penuh Nikmat Galaxy, pajak, metode pembayaran, dan jam operasional."
+        description="Konfigurasi identitas Kedai Penuh Nikmat Galaxy, pajak, metode pembayaran, dan jam operasional per shift."
         actions={
-          <Button type="submit" loading={form.formState.isSubmitting}>
+          <Button
+            type="submit"
+            variant="outline"
+            loading={form.formState.isSubmitting}
+            className="rounded-full border-[#F3D8D4] bg-white px-5 font-bold text-[#C91F28] shadow-[0_6px_18px_rgba(120,20,25,0.16)] hover:border-[#C91F28] hover:bg-[#FFF5F3] hover:text-[#A8161E]"
+          >
             <Save /> Simpan Pengaturan
           </Button>
         }
@@ -137,7 +181,7 @@ export default function AdminSettingsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Store className="size-4 text-brand" /> Profil & Identitas Restoran
+              <Store className="size-4 text-brand" /> Profil &amp; Identitas Restoran
             </CardTitle>
             <CardDescription>
               Ditampilkan pada halaman pemesanan pelanggan dan struk pembayaran.
@@ -184,34 +228,118 @@ export default function AdminSettingsPage() {
         </Card>
 
         <div className="grid content-start gap-6">
-          {/* Pajak, Biaya, & Operasional */}
+          {/* Pajak, Biaya, & Operasional per Shift */}
           <Card>
             <CardHeader>
-              <CardTitle>Pajak, Service Charge & Operasional</CardTitle>
+              <CardTitle>Pajak, Service Charge &amp; Operasional</CardTitle>
               <CardDescription>
                 Dihitung otomatis di sisi server pada setiap checkout pelanggan.
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Pajak / PB1 (%)" error={form.formState.errors.taxPercent?.message}>
-                  <Input type="number" step="0.5" min={0} max={100} {...form.register("taxPercent")} />
-                </Field>
-                <Field
-                  label="Service Charge (%)"
-                  error={form.formState.errors.serviceChargePercent?.message}
-                >
-                  <Input
-                    type="number"
-                    step="0.5"
-                    min={0}
-                    max={100}
-                    {...form.register("serviceChargePercent")}
-                  />
-                </Field>
+              {/* Pilihan Tipe Pajak (Persen atau Nominal Rupiah) */}
+              <div className="grid gap-3.5 rounded-xl border bg-background p-3.5">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-foreground">Tipe Pajak / PB1</p>
+                    <p className="text-xs text-muted-foreground">
+                      Pilih perhitungan pajak persen (%) atau nominal tetap (Rp).
+                    </p>
+                  </div>
+                  <div
+                    role="radiogroup"
+                    aria-label="Pilih tipe perhitungan pajak"
+                    className="inline-flex shrink-0 self-start rounded-full border border-border bg-card p-0.5 sm:self-center"
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={watchedTaxType === "PERCENT"}
+                      onClick={() => form.setValue("taxType", "PERCENT", { shouldDirty: true })}
+                      className={cn(
+                        "rounded-full px-3 py-1 text-xs font-bold transition",
+                        watchedTaxType === "PERCENT"
+                          ? "bg-brand text-white shadow-xs"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Persen (%)
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={watchedTaxType === "FIXED"}
+                      onClick={() => form.setValue("taxType", "FIXED", { shouldDirty: true })}
+                      className={cn(
+                        "rounded-full px-3 py-1 text-xs font-bold transition",
+                        watchedTaxType === "FIXED"
+                          ? "bg-brand text-white shadow-xs"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Nominal (Rp)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid items-start gap-3 sm:grid-cols-2">
+                  {watchedTaxType === "PERCENT" ? (
+                    <Field
+                      label="Pajak / PB1 (%)"
+                      hint="Isi 0 jika tidak mengenakan pajak."
+                      error={form.formState.errors.taxPercent?.message}
+                    >
+                      <Input
+                        type="number"
+                        step="0.5"
+                        min={0}
+                        max={100}
+                        {...form.register("taxPercent")}
+                      />
+                    </Field>
+                  ) : (
+                    <Field
+                      label="Pajak / PB1 (Rupiah)"
+                      hint={
+                        watchedTaxFixed > 0
+                          ? `Dikenakan tetap ${formatRupiah(watchedTaxFixed)} per pesanan.`
+                          : "Isi 0 jika tidak mengenakan pajak."
+                      }
+                      error={form.formState.errors.taxFixedAmount?.message}
+                    >
+                      <div className="relative">
+                        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs font-bold text-muted-foreground">
+                          Rp
+                        </span>
+                        <Input
+                          type="number"
+                          step="500"
+                          min={0}
+                          className="pl-9"
+                          {...form.register("taxFixedAmount")}
+                        />
+                      </div>
+                    </Field>
+                  )}
+
+                  <Field
+                    label="Service Charge (%)"
+                    hint="Isi 0 jika tanpa service charge."
+                    error={form.formState.errors.serviceChargePercent?.message}
+                  >
+                    <Input
+                      type="number"
+                      step="0.5"
+                      min={0}
+                      max={100}
+                      {...form.register("serviceChargePercent")}
+                    />
+                  </Field>
+                </div>
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border bg-background p-3.5">
+              {/* Status Buka / Tutup Manual */}
+              <div className="flex items-center justify-between gap-3 rounded-xl border bg-background p-3.5">
                 <div>
                   <p className="text-sm font-bold">Terima Pesanan Sekarang</p>
                   <p className="text-xs text-muted-foreground">
@@ -224,26 +352,131 @@ export default function AdminSettingsPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
-                <Field label="Jam Buka (WIB)" error={form.formState.errors.openTime?.message}>
-                  <Input type="time" {...form.register("openTime")} />
-                </Field>
-                <Field label="Jam Tutup (WIB)" error={form.formState.errors.closeTime?.message}>
-                  <Input type="time" {...form.register("closeTime")} />
-                </Field>
-                <Field
-                  label="Batas Bayar (Menit)"
-                  error={form.formState.errors.paymentExpiryMinutes?.message}
-                >
-                  <Input type="number" min={5} max={120} {...form.register("paymentExpiryMinutes")} />
-                </Field>
+              {/* Jadwal Jam Buka & Tutup per Shift */}
+              <div className="grid gap-3 rounded-xl border bg-background p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                      <Clock className="size-4 text-brand" />
+                      <span>Jam Operasional per Shift (WIB)</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Atur satu atau beberapa shift (contoh: Shift Pagi &amp; Shift Sore/Malam).
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={shiftsArray.fields.length >= 6}
+                    onClick={() =>
+                      shiftsArray.append({
+                        name: `Shift ${shiftsArray.fields.length + 1}`,
+                        openTime: "16:00",
+                        closeTime: "22:00",
+                        isActive: true,
+                      })
+                    }
+                    className="h-8 rounded-full px-3 text-xs"
+                  >
+                    <Plus className="size-3.5" /> Tambah Shift
+                  </Button>
+                </div>
+
+                <div className="grid gap-2.5">
+                  {shiftsArray.fields.map((field, index) => {
+                    const activeVal = form.watch(`operatingShifts.${index}.isActive`) ?? true;
+                    return (
+                      <div
+                        key={field.id}
+                        className={cn(
+                          "grid gap-2.5 rounded-xl border bg-card p-3 transition",
+                          !activeVal && "opacity-65",
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <Input
+                            placeholder={`Shift ${index + 1}`}
+                            className="h-9 flex-1 text-xs font-semibold"
+                            {...form.register(`operatingShifts.${index}.name`)}
+                          />
+                          <div className="flex shrink-0 items-center gap-2">
+                            <Switch
+                              checked={activeVal}
+                              onCheckedChange={(val) =>
+                                form.setValue(`operatingShifts.${index}.isActive`, val, {
+                                  shouldDirty: true,
+                                })
+                              }
+                              aria-label={`Aktifkan shift ${index + 1}`}
+                            />
+                            {shiftsArray.fields.length > 1 && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="icon-sm"
+                                className="size-8 text-destructive hover:bg-red-50"
+                                onClick={() => shiftsArray.remove(index)}
+                                title="Hapus shift"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <Field
+                            label="Jam Buka (WIB)"
+                            error={form.formState.errors.operatingShifts?.[index]?.openTime?.message}
+                          >
+                            <Input
+                              type="time"
+                              className="h-9 text-xs"
+                              {...form.register(`operatingShifts.${index}.openTime`)}
+                            />
+                          </Field>
+                          <Field
+                            label="Jam Tutup (WIB)"
+                            error={form.formState.errors.operatingShifts?.[index]?.closeTime?.message}
+                          >
+                            <Input
+                              type="time"
+                              className="h-9 text-xs"
+                              {...form.register(`operatingShifts.${index}.closeTime`)}
+                            />
+                          </Field>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {form.formState.errors.operatingShifts?.root?.message && (
+                  <p className="text-xs font-medium text-destructive">
+                    {form.formState.errors.operatingShifts.root.message}
+                  </p>
+                )}
               </div>
 
-              <div className="flex items-center justify-between rounded-xl border bg-background p-3.5">
+              {/* Batas Bayar & Pembatasan Otomatis */}
+              <Field
+                label="Batas Bayar Pesanan Online (Menit)"
+                error={form.formState.errors.paymentExpiryMinutes?.message}
+              >
+                <Input
+                  type="number"
+                  min={5}
+                  max={120}
+                  {...form.register("paymentExpiryMinutes")}
+                />
+              </Field>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border bg-background p-3.5">
                 <div>
-                  <p className="text-sm font-semibold">Batasi Otomatis Sesuai Jam Buka</p>
+                  <p className="text-sm font-semibold">Batasi Otomatis Sesuai Jam Shift</p>
                   <p className="text-xs text-muted-foreground">
-                    Jika aktif, pesanan baru hanya diterima pada rentang jam operasional.
+                    Jika aktif, pesanan baru hanya diterima selama salah satu shift aktif sedang berjalan.
                   </p>
                 </div>
                 <Switch

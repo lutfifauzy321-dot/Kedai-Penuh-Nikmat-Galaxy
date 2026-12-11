@@ -147,20 +147,45 @@ export function ErrorState({
 
 export function PageHeader({
   title,
+  accent,
   description,
   actions,
   className,
 }: {
   title: string;
+  accent?: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   className?: string;
 }) {
+  const spaceIdx = title.indexOf(" ");
+  const leadText = accent !== undefined ? title : spaceIdx > 0 ? title.slice(0, spaceIdx) : title;
+  const accentText =
+    accent !== undefined ? accent : spaceIdx > 0 ? title.slice(spaceIdx + 1) : "";
+
   return (
-    <div className={cn("mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between", className)}>
+    <div
+      className={cn(
+        "mb-5 flex flex-col gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between",
+        className,
+      )}
+    >
       <div>
-        <h1 className="font-display text-2xl font-extrabold tracking-[-0.02em] text-brand sm:text-[28px]">{title}</h1>
-        {description && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{description}</p>}
+        <h1 className="font-display text-[26px] leading-tight font-extrabold tracking-[-0.02em] text-[#252525] sm:text-[32px] lg:text-[34px]">
+          {leadText}
+          {accentText && (
+            <>
+              {" "}
+              <span className="text-[#C91F28]">{accentText}</span>
+            </>
+          )}
+        </h1>
+        {description && (
+          <p className="mt-1 font-sans text-xs font-normal leading-relaxed text-[#5E4E4B] sm:text-sm">
+            {description}
+          </p>
+        )}
+        <div className="mt-2.5 h-[3px] w-9 rounded-full bg-[#C91F28] sm:mt-3" />
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

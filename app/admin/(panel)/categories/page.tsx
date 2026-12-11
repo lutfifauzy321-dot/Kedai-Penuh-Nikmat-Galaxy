@@ -158,7 +158,11 @@ export default function AdminCategoriesPage() {
         title="Manajemen Kategori"
         description="Atur pengelompokan dan urutan tab kategori menu pada halaman pemesanan pelanggan."
         actions={
-          <Button onClick={openCreate}>
+          <Button
+            variant="outline"
+            onClick={openCreate}
+            className="rounded-full border-[#F3D8D4] bg-white px-5 font-bold text-[#C91F28] shadow-[0_6px_18px_rgba(120,20,25,0.16)] hover:border-[#C91F28] hover:bg-[#FFF5F3] hover:text-[#A8161E]"
+          >
             <Plus /> Tambah Kategori
           </Button>
         }
@@ -184,20 +188,35 @@ export default function AdminCategoriesPage() {
               }
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-24">Urutan</TableHead>
-                  <TableHead>Nama Kategori</TableHead>
-                  <TableHead>Jumlah Menu</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Kartu Kategori Ramah Sentuh di Mobile */}
+              <div className="grid gap-3 p-3.5 md:hidden">
                 {categories.map((cat, index) => (
-                  <TableRow key={cat.id}>
-                    <TableCell>
+                  <div
+                    key={cat.id}
+                    className="flex flex-col gap-3 rounded-2xl border border-[#F3E4DE] bg-[#FFFDFC] p-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#252525]">{cat.name}</p>
+                        {cat.description && (
+                          <p className="mt-0.5 text-xs text-muted-foreground">{cat.description}</p>
+                        )}
+                      </div>
+                      <Badge variant="secondary" className="shrink-0">
+                        {cat.menuCount} menu
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F3E4DE] pt-2.5">
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={cat.isActive}
+                          onCheckedChange={(checked) => handleToggleActive(cat, checked)}
+                        />
+                        <span className="text-xs font-medium text-muted-foreground">
+                          {cat.isActive ? "Aktif" : "Nonaktif"}
+                        </span>
+                      </div>
                       <div className="flex items-center gap-1">
                         <Button
                           variant="outline"
@@ -217,32 +236,8 @@ export default function AdminCategoriesPage() {
                         >
                           <ArrowDown className="size-3.5" />
                         </Button>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="font-bold">{cat.name}</div>
-                      {cat.description && (
-                        <div className="text-xs text-muted-foreground">{cat.description}</div>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary">{cat.menuCount} menu</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          checked={cat.isActive}
-                          onCheckedChange={(checked) => handleToggleActive(cat, checked)}
-                        />
-                        <span className="text-xs font-medium text-muted-foreground">
-                          {cat.isActive ? "Aktif" : "Nonaktif"}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="inline-flex items-center gap-1.5">
                         <Button variant="outline" size="sm" onClick={() => openEdit(cat)}>
-                          <Pencil /> Edit
+                          <Pencil className="size-3.5" /> Edit
                         </Button>
                         <Button
                           variant="outline"
@@ -251,14 +246,93 @@ export default function AdminCategoriesPage() {
                           onClick={() => setDeleteTarget(cat)}
                           title="Hapus kategori"
                         >
-                          <Trash2 className="size-4" />
+                          <Trash2 className="size-3.5" />
                         </Button>
                       </div>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              {/* Tabel Kategori di iPad & Desktop */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-24">Urutan</TableHead>
+                      <TableHead>Nama Kategori</TableHead>
+                      <TableHead>Jumlah Menu</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {categories.map((cat, index) => (
+                      <TableRow key={cat.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              disabled={index === 0 || reordering}
+                              onClick={() => handleMove(index, -1)}
+                              title="Geser naik"
+                            >
+                              <ArrowUp className="size-3.5" />
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              disabled={index === categories.length - 1 || reordering}
+                              onClick={() => handleMove(index, 1)}
+                              title="Geser turun"
+                            >
+                              <ArrowDown className="size-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-bold">{cat.name}</div>
+                          {cat.description && (
+                            <div className="text-xs text-muted-foreground">{cat.description}</div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary">{cat.menuCount} menu</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              checked={cat.isActive}
+                              onCheckedChange={(checked) => handleToggleActive(cat, checked)}
+                            />
+                            <span className="text-xs font-medium text-muted-foreground">
+                              {cat.isActive ? "Aktif" : "Nonaktif"}
+                            </span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <Button variant="outline" size="sm" onClick={() => openEdit(cat)}>
+                              <Pencil /> Edit
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              className="text-destructive hover:bg-red-50"
+                              onClick={() => setDeleteTarget(cat)}
+                              title="Hapus kategori"
+                            >
+                              <Trash2 className="size-4" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

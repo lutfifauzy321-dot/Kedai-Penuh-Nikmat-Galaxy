@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@/lib/db/prisma";
-import { getOpenState, getSettings } from "@/lib/settings";
+import { formatOperatingHoursSummary, getOpenState, getSettings } from "@/lib/settings";
 import { getMidtransConfig, isSimulationMode } from "@/lib/payment/midtrans";
 import { toNumber } from "@/lib/utils";
 import type { CustomerCategoryDTO, CustomerMenuDTO } from "@/types";
@@ -78,10 +78,18 @@ export async function getCustomerStorefront(tableToken: string) {
       logoUrl: settings.logoUrl,
       address: settings.address,
       phone: settings.phone,
+      taxType: settings.taxType,
       taxPercent: toNumber(settings.taxPercent),
+      taxFixedAmount: toNumber(settings.taxFixedAmount),
       serviceChargePercent: toNumber(settings.serviceChargePercent),
       openTime: settings.openTime,
       closeTime: settings.closeTime,
+      operatingShifts: settings.operatingShifts,
+      operatingHoursSummary: formatOperatingHoursSummary(
+        settings.operatingShifts,
+        settings.openTime,
+        settings.closeTime,
+      ),
       isOpen: openState.open,
       closedMessage: openState.message,
     },

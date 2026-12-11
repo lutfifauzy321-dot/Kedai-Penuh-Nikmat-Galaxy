@@ -153,6 +153,14 @@ export const userUpdateSchema = z.object({
 // ============================================================
 const timeHHMM = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Format jam HH:MM");
 
+export const operatingShiftSchema = z.object({
+  name: trimmed(50, "Nama shift"),
+  openTime: timeHHMM,
+  closeTime: timeHHMM,
+  isActive: z.boolean().default(true),
+});
+export type OperatingShiftInput = z.infer<typeof operatingShiftSchema>;
+
 export const settingsSchema = z.object({
   restaurantName: trimmed(150, "Nama restoran"),
   tagline: optionalText(200),
@@ -166,11 +174,21 @@ export const settingsSchema = z.object({
     .optional()
     .nullable()
     .transform((v) => (v ? v : null)),
+  taxType: z.enum(["PERCENT", "FIXED"]).default("PERCENT"),
   taxPercent: percent,
+  taxFixedAmount: rupiah("Nominal pajak").default(0),
   serviceChargePercent: percent,
   isOpen: z.boolean(),
   openTime: timeHHMM,
   closeTime: timeHHMM,
+  operatingShifts: z
+    .array(operatingShiftSchema)
+    .min(1, "Minimal 1 shift operasional")
+    .max(6, "Maksimal 6 shift operasional")
+    .default([
+      { name: "Shift Pagi", openTime: "10:00", closeTime: "16:00", isActive: true },
+      { name: "Shift Sore", openTime: "16:00", closeTime: "22:00", isActive: true },
+    ]),
   enforceOperatingHours: z.boolean(),
   paymentExpiryMinutes: z.coerce.number().int().min(5, "Minimal 5 menit").max(120, "Maksimal 120 menit"),
   closedMessage: optionalText(255),

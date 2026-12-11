@@ -41,7 +41,7 @@ function DialogContent({
       >
         {children}
         {!hideClose && (
-          <DialogPrimitive.Close className="absolute top-4 right-4 rounded-md p-1 text-muted-foreground opacity-80 transition hover:bg-muted hover:opacity-100">
+          <DialogPrimitive.Close className="absolute top-4 right-4 rounded-full p-1.5 text-muted-foreground opacity-85 transition hover:bg-[#FFF0EC] hover:text-[#C91F28] hover:opacity-100">
             <XIcon className="size-4" />
             <span className="sr-only">Tutup</span>
           </DialogPrimitive.Close>

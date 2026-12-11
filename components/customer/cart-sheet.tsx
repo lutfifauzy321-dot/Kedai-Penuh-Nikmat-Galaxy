@@ -13,14 +13,18 @@ export function CartSheet({
   open,
   onOpenChange,
   tableName,
+  taxType = "PERCENT",
   taxPercent,
+  taxFixedAmount = 0,
   serviceChargePercent,
   restaurantOpen,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   tableName: string;
+  taxType?: "PERCENT" | "FIXED";
   taxPercent: number;
+  taxFixedAmount?: number;
   serviceChargePercent: number;
   restaurantOpen: boolean;
 }) {
@@ -28,7 +32,12 @@ export function CartSheet({
     useCart();
 
   const estimatedService = Math.round((estimatedSubtotal * serviceChargePercent) / 100);
-  const estimatedTax = Math.round(((estimatedSubtotal + estimatedService) * taxPercent) / 100);
+  const estimatedTax =
+    taxType === "FIXED"
+      ? estimatedSubtotal > 0
+        ? Math.round(taxFixedAmount)
+        : 0
+      : Math.round(((estimatedSubtotal + estimatedService) * taxPercent) / 100);
   const estimatedTotal = estimatedSubtotal + estimatedService + estimatedTax;
 
   return (
@@ -163,7 +172,7 @@ export function CartSheet({
                 )}
                 {estimatedTax > 0 && (
                   <div className="flex justify-between text-[#5E4E4B]">
-                    <span>Pajak ({taxPercent}%)</span>
+                    <span>{taxType === "FIXED" ? "Pajak" : `Pajak (${taxPercent}%)`}</span>
                     <span className="tabular-nums font-semibold text-[#252525]">
                       {formatRupiah(estimatedTax)}
                     </span>

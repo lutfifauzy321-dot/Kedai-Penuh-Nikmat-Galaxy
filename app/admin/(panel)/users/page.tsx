@@ -145,7 +145,11 @@ export default function AdminUsersPage() {
         title="Manajemen Pengguna"
         description="Kelola akun kasir dan admin beserta hak akses (Role-Based Access Control)."
         actions={
-          <Button onClick={openCreate}>
+          <Button
+            variant="outline"
+            onClick={openCreate}
+            className="rounded-full border-[#F3D8D4] bg-white px-5 font-bold text-[#C91F28] shadow-[0_6px_18px_rgba(120,20,25,0.16)] hover:border-[#C91F28] hover:bg-[#FFF5F3] hover:text-[#A8161E]"
+          >
             <Plus /> Tambah Akun
           </Button>
         }
@@ -165,45 +169,39 @@ export default function AdminUsersPage() {
               description="Tambahkan akun kasir untuk mengelola pesanan masuk."
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nama Pengguna</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Login Terakhir</TableHead>
-                  <TableHead>Status Akun</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Kartu Pengguna Ramah Sentuh di Mobile */}
+              <div className="grid gap-3 p-3.5 md:hidden">
                 {users.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-xs font-extrabold text-brand">
+                  <div
+                    key={u.id}
+                    className="flex flex-col gap-3 rounded-2xl border border-[#F3E4DE] bg-[#FFFDFC] p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-xs font-extrabold text-brand">
                           {getInitials(u.name)}
                         </div>
-                        <div>
-                          <div className="font-bold">{u.name}</div>
-                          <div className="text-xs text-muted-foreground">{u.email}</div>
+                        <div className="min-w-0">
+                          <p className="truncate font-bold text-[#252525]">{u.name}</p>
+                          <p className="truncate text-xs text-muted-foreground">{u.email}</p>
                         </div>
                       </div>
-                    </TableCell>
-                    <TableCell>
                       {u.role === "ADMIN" ? (
-                        <Badge variant="brand">
+                        <Badge variant="brand" className="shrink-0">
                           <Shield className="size-3" /> Admin
                         </Badge>
                       ) : (
-                        <Badge variant="info">
+                        <Badge variant="info" className="shrink-0">
                           <UserCheck className="size-3" /> Kasir
                         </Badge>
                       )}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Login terakhir:{" "}
                       {u.lastLoginAt ? `${formatDateTime(u.lastLoginAt)} WIB` : "Belum pernah login"}
-                    </TableCell>
-                    <TableCell>
+                    </p>
+                    <div className="flex items-center justify-between gap-2 border-t border-[#F3E4DE] pt-2.5">
                       <div className="flex items-center gap-2">
                         <Switch
                           checked={u.isActive}
@@ -213,16 +211,76 @@ export default function AdminUsersPage() {
                           {u.isActive ? "Aktif" : "Nonaktif"}
                         </Badge>
                       </div>
-                    </TableCell>
-                    <TableCell className="text-right">
                       <Button variant="outline" size="sm" onClick={() => openEdit(u)}>
-                        <Pencil /> Edit
+                        <Pencil className="size-3.5" /> Edit
                       </Button>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              {/* Tabel Pengguna di iPad & Desktop */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Nama Pengguna</TableHead>
+                      <TableHead>Role</TableHead>
+                      <TableHead>Login Terakhir</TableHead>
+                      <TableHead>Status Akun</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {users.map((u) => (
+                      <TableRow key={u.id}>
+                        <TableCell>
+                          <div className="flex items-center gap-3">
+                            <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-xs font-extrabold text-brand">
+                              {getInitials(u.name)}
+                            </div>
+                            <div>
+                              <div className="font-bold">{u.name}</div>
+                              <div className="text-xs text-muted-foreground">{u.email}</div>
+                            </div>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          {u.role === "ADMIN" ? (
+                            <Badge variant="brand">
+                              <Shield className="size-3" /> Admin
+                            </Badge>
+                          ) : (
+                            <Badge variant="info">
+                              <UserCheck className="size-3" /> Kasir
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {u.lastLoginAt ? `${formatDateTime(u.lastLoginAt)} WIB` : "Belum pernah login"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              checked={u.isActive}
+                              onCheckedChange={(checked) => handleToggleActive(u, checked)}
+                            />
+                            <Badge variant={u.isActive ? "success" : "muted"}>
+                              {u.isActive ? "Aktif" : "Nonaktif"}
+                            </Badge>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="outline" size="sm" onClick={() => openEdit(u)}>
+                            <Pencil /> Edit
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

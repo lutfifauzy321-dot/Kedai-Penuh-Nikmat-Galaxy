@@ -247,10 +247,15 @@ export default function AdminTablesPage() {
               variant="outline"
               onClick={() => printQrCards(tables.filter((t) => t.isActive))}
               disabled={tables.length === 0}
+              className="rounded-full border-[#EFE0DA] bg-white px-4 font-bold text-[#252525] shadow-[0_4px_14px_rgba(120,25,25,0.14)] hover:border-[#C91F28] hover:bg-[#FFF5F3] hover:text-[#C91F28]"
             >
               <Printer /> Cetak Semua QR Aktif
             </Button>
-            <Button onClick={openCreate}>
+            <Button
+              variant="outline"
+              onClick={openCreate}
+              className="rounded-full border-[#F3D8D4] bg-white px-5 font-bold text-[#C91F28] shadow-[0_6px_18px_rgba(120,20,25,0.16)] hover:border-[#C91F28] hover:bg-[#FFF5F3] hover:text-[#A8161E]"
+            >
               <Plus /> Tambah Meja
             </Button>
           </>

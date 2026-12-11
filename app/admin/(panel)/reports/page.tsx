@@ -12,12 +12,12 @@ import {
 } from "recharts";
 import { CreditCard, Download, FileSpreadsheet, TrendingUp, Trophy } from "lucide-react";
 import { useApi } from "@/hooks/use-api";
-import { formatDateTime, formatNumber, formatRupiah } from "@/lib/utils";
+import { cn, formatDateTime, formatNumber, formatRupiah } from "@/lib/utils";
 import type { OrderStatusValue } from "@/lib/orders/status";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -94,6 +94,7 @@ export default function AdminReportsPage() {
   const today = todayWibKey();
   const [from, setFrom] = useState(() => shiftDays(today, -29));
   const [to, setTo] = useState(today);
+  const [activePreset, setActivePreset] = useState<1 | 7 | 30 | 90 | null>(30);
   const [granularity, setGranularity] = useState<Granularity>("daily");
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
 
@@ -102,10 +103,11 @@ export default function AdminReportsPage() {
     `/api/admin/reports?${queryParams}`,
   );
 
-  const applyPreset = (days: number) => {
+  const applyPreset = (days: 1 | 7 | 30 | 90) => {
     const t = todayWibKey();
     setTo(t);
     setFrom(shiftDays(t, -(days - 1)));
+    setActivePreset(days);
   };
 
   if (error && !data) {
@@ -122,7 +124,10 @@ export default function AdminReportsPage() {
         actions={
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button>
+              <Button
+                variant="outline"
+                className="rounded-full border-[#F3D8D4] bg-white px-5 font-bold text-[#C91F28] shadow-[0_6px_18px_rgba(120,20,25,0.16)] hover:border-[#C91F28] hover:bg-[#FFF5F3] hover:text-[#A8161E]"
+              >
                 <Download /> Export CSV / Excel
               </Button>
             </DropdownMenuTrigger>
@@ -151,63 +156,95 @@ export default function AdminReportsPage() {
 
       {/* Filter Bar */}
       <Card className="mb-6">
-        <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center lg:justify-between">
+        <CardContent className="flex flex-col gap-3 p-4 xl:flex-row xl:items-center xl:justify-between">
           <Tabs value={granularity} onValueChange={(v) => setGranularity(v as Granularity)}>
-            <TabsList>
-              <TabsTrigger value="daily">Harian</TabsTrigger>
-              <TabsTrigger value="weekly">Mingguan</TabsTrigger>
-              <TabsTrigger value="monthly">Bulanan</TabsTrigger>
+            <TabsList className="w-full sm:w-auto">
+              <TabsTrigger value="daily" className="flex-1 sm:flex-initial">Harian</TabsTrigger>
+              <TabsTrigger value="weekly" className="flex-1 sm:flex-initial">Mingguan</TabsTrigger>
+              <TabsTrigger value="monthly" className="flex-1 sm:flex-initial">Bulanan</TabsTrigger>
             </TabsList>
           </Tabs>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => applyPreset(1)}>
-              Hari Ini
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => applyPreset(7)}>
-              7 Hari
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => applyPreset(30)}>
-              30 Hari
-            </Button>
-            <Button variant="secondary" size="sm" onClick={() => applyPreset(90)}>
-              90 Hari
-            </Button>
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { days: 1, label: "Hari Ini" },
+                  { days: 7, label: "7 Hari" },
+                  { days: 30, label: "30 Hari" },
+                  { days: 90, label: "90 Hari" },
+                ] as const
+              ).map((preset) => {
+                const isActive = activePreset === preset.days;
+                return (
+                  <button
+                    key={preset.days}
+                    type="button"
+                    onClick={() => applyPreset(preset.days)}
+                    className={cn(
+                      "rounded-full px-3.5 py-1.5 text-xs font-bold transition",
+                      isActive
+                        ? "bg-gradient-to-r from-[#DC232B] to-[#C2171F] text-white shadow-[0_4px_12px_rgba(201,31,40,0.28)]"
+                        : "bg-[#FAF1EE] text-[#4A3B39] hover:bg-[#F5E3DD]",
+                    )}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
 
-            <div className="flex items-center gap-1.5">
-              <Input
-                type="date"
-                value={from}
-                max={to}
-                onChange={(e) => e.target.value && setFrom(e.target.value)}
-                className="h-9 w-36 text-xs"
-              />
-              <span className="text-xs text-muted-foreground">s/d</span>
-              <Input
-                type="date"
-                value={to}
-                min={from}
-                onChange={(e) => e.target.value && setTo(e.target.value)}
-                className="h-9 w-36 text-xs"
-              />
+            <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:flex sm:w-auto">
+              <div className="min-w-0 sm:w-[172px]">
+                <DatePicker
+                  value={from}
+                  max={to}
+                  prefixLabel="Dari"
+                  aria-label="Dari tanggal"
+                  onChange={(val) => {
+                    if (val) {
+                      setFrom(val);
+                      setActivePreset(null);
+                    }
+                  }}
+                  className="h-9 px-3"
+                />
+              </div>
+              <span className="text-center text-xs font-medium text-[#8A7671]">s/d</span>
+              <div className="min-w-0 sm:w-[188px]">
+                <DatePicker
+                  value={to}
+                  min={from}
+                  prefixLabel="Sampai"
+                  align="right"
+                  aria-label="Sampai tanggal"
+                  onChange={(val) => {
+                    if (val) {
+                      setTo(val);
+                      setActivePreset(null);
+                    }
+                  }}
+                  className="h-9 px-3"
+                />
+              </div>
             </div>
           </div>
         </CardContent>
       </Card>
 
       {/* Ringkasan Angka */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-brand/30 bg-brand text-white">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="border-white/25 bg-gradient-to-br from-[#F04448] via-[#CE1922] to-[#9B0A12] text-white shadow-[0_14px_30px_-6px_rgba(201,31,40,0.34)] ring-1 ring-inset ring-white/25">
           <CardContent className="p-5">
-            <p className="text-xs font-semibold text-white/80">Total Pendapatan Kotor</p>
+            <p className="text-xs font-semibold text-[#FFF6F3]/90">Total Pendapatan Kotor</p>
             {isLoading || !summary ? (
-              <Skeleton className="mt-2 h-8 w-36" />
+              <Skeleton className="mt-2 h-8 w-36 bg-white/25" />
             ) : (
-              <p className="tabular mt-2 text-2xl font-extrabold">
+              <p className="tabular-nums mt-2 font-sans text-2xl font-extrabold tracking-tight text-white">
                 {formatRupiah(summary.grossRevenue)}
               </p>
             )}
-            <p className="mt-1 text-xs text-white/75">
+            <p className="mt-1 text-xs text-[#FFF6F3]/80">
               Subtotal bersih: {summary ? formatRupiah(summary.netSubtotal) : "-"}
             </p>
           </CardContent>
@@ -215,15 +252,15 @@ export default function AdminReportsPage() {
 
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs font-semibold text-muted-foreground">Transaksi Lunas</p>
+            <p className="text-xs font-semibold text-[#7A6A67]">Transaksi Lunas</p>
             {isLoading || !summary ? (
               <Skeleton className="mt-2 h-8 w-24" />
             ) : (
-              <p className="tabular mt-2 text-2xl font-extrabold">
+              <p className="tabular-nums mt-2 font-sans text-2xl font-extrabold tracking-tight text-[#1A1313]">
                 {formatNumber(summary.paidOrdersCount)}
               </p>
             )}
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-[#7D6A66]">
               Dibatalkan: {summary ? summary.cancelledCount : 0} pesanan
             </p>
           </CardContent>
@@ -231,29 +268,29 @@ export default function AdminReportsPage() {
 
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs font-semibold text-muted-foreground">Rata-Rata Nilai Pesanan</p>
+            <p className="text-xs font-semibold text-[#7A6A67]">Rata-Rata Nilai Pesanan</p>
             {isLoading || !summary ? (
               <Skeleton className="mt-2 h-8 w-28" />
             ) : (
-              <p className="tabular mt-2 text-2xl font-extrabold">
+              <p className="tabular-nums mt-2 font-sans text-2xl font-extrabold tracking-tight text-[#1A1313]">
                 {formatRupiah(summary.averageOrderValue)}
               </p>
             )}
-            <p className="mt-1 text-xs text-muted-foreground">Average order value</p>
+            <p className="mt-1 text-xs text-[#7D6A66]">Average order value</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5">
-            <p className="text-xs font-semibold text-muted-foreground">Total Pajak & Service</p>
+            <p className="text-xs font-semibold text-[#7A6A67]">Total Pajak &amp; Service</p>
             {isLoading || !summary ? (
               <Skeleton className="mt-2 h-8 w-28" />
             ) : (
-              <p className="tabular mt-2 text-2xl font-extrabold">
+              <p className="tabular-nums mt-2 font-sans text-2xl font-extrabold tracking-tight text-[#1A1313]">
                 {formatRupiah(summary.totalTax + summary.totalService)}
               </p>
             )}
-            <p className="mt-1 text-xs text-muted-foreground">
+            <p className="mt-1 text-xs text-[#7D6A66]">
               Pajak {summary ? formatRupiah(summary.totalTax) : "-"}
             </p>
           </CardContent>
@@ -283,19 +320,25 @@ export default function AdminReportsPage() {
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={data.series} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(219,26,26,0.12)" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#5C4B4B" }} axisLine={false} tickLine={false} />
+                  <defs>
+                    <linearGradient id="reportRevBar" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#F24C50" />
+                      <stop offset="100%" stopColor="#C91F28" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#F3E5E0" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#7D6A66" }} axisLine={false} tickLine={false} />
                   <YAxis
-                    tick={{ fontSize: 11, fill: "#5C4B4B" }}
+                    tick={{ fontSize: 11, fill: "#7D6A66" }}
                     axisLine={false}
                     tickLine={false}
                     tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))}
                   />
                   <Tooltip
                     formatter={(value: number) => [formatRupiah(value), "Pendapatan"]}
-                    contentStyle={{ borderRadius: 12, borderColor: "rgba(219,26,26,0.16)", fontSize: 12 }}
+                    contentStyle={{ borderRadius: 14, borderColor: "#F0DFD9", fontSize: 12 }}
                   />
-                  <Bar dataKey="revenue" fill="#DB1A1A" radius={[6, 6, 0, 0]} maxBarSize={44} />
+                  <Bar dataKey="revenue" fill="url(#reportRevBar)" radius={[8, 8, 0, 0]} maxBarSize={44} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -422,62 +465,107 @@ export default function AdminReportsPage() {
               description="Belum ada transaksi yang selesai dibayar pada rentang tanggal yang dipilih."
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Waktu Lunas</TableHead>
-                  <TableHead>No. Pesanan</TableHead>
-                  <TableHead>Meja</TableHead>
-                  <TableHead>Metode</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Subtotal</TableHead>
-                  <TableHead className="text-right">Pajak/Svc</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Mobile & iPad Cards untuk Rincian Transaksi Lunas */}
+              <div className="grid gap-3 p-3.5 sm:p-4 md:grid-cols-2 lg:hidden">
                 {data.transactions.map((t) => (
-                  <TableRow
+                  <button
                     key={t.id}
-                    className="cursor-pointer"
+                    type="button"
                     onClick={() => setSelectedOrderId(t.id)}
+                    className="flex w-full flex-col gap-2 rounded-2xl border border-[#F3E4DE] bg-[#FFFDFC] p-4 text-left shadow-[0_2px_10px_rgba(120,40,30,0.04)] transition hover:border-[#C91F28]"
                   >
-                    <TableCell className="text-xs text-muted-foreground">
-                      {formatDateTime(t.paidAt)} WIB
-                    </TableCell>
-                    <TableCell className="font-extrabold">{t.orderNumber}</TableCell>
-                    <TableCell>
-                      <div className="font-semibold">{t.tableName}</div>
-                      {t.customerName && (
-                        <div className="text-xs text-muted-foreground">{t.customerName}</div>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5 text-xs font-semibold">
-                        <span>{t.paymentMethodCode}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-extrabold text-[#252525]">{t.orderNumber}</p>
+                        <p className="text-xs text-[#7D6A66]">
+                          {t.tableName}
+                          {t.customerName ? ` · ${t.customerName}` : ""}
+                        </p>
+                        <p className="text-[11px] text-[#7D6A66]">{formatDateTime(t.paidAt)} WIB</p>
+                      </div>
+                      <span className="tabular-nums shrink-0 text-sm font-extrabold text-[#C91F28]">
+                        {formatRupiah(t.total)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F3E4DE] pt-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <OrderStatusBadge status={t.status} />
+                        <Badge variant="secondary">{t.paymentMethodCode}</Badge>
                         {t.isSimulated && (
                           <Badge variant="outline" className="border-dashed text-[10px] text-warning">
                             SIMULASI
                           </Badge>
                         )}
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      <OrderStatusBadge status={t.status} />
-                    </TableCell>
-                    <TableCell className="tabular text-right">
-                      {formatRupiah(t.subtotal)}
-                    </TableCell>
-                    <TableCell className="tabular text-right text-muted-foreground">
-                      {formatRupiah(t.taxAmount + t.serviceChargeAmount)}
-                    </TableCell>
-                    <TableCell className="tabular text-right font-extrabold">
-                      {formatRupiah(t.total)}
-                    </TableCell>
-                  </TableRow>
+                      <span className="tabular-nums text-[11px] text-[#7D6A66]">
+                        Pajak/Svc: {formatRupiah(t.taxAmount + t.serviceChargeAmount)}
+                      </span>
+                    </div>
+                  </button>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+
+              {/* Desktop Table (lg+) */}
+              <div className="hidden lg:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Waktu Lunas</TableHead>
+                      <TableHead>No. Pesanan</TableHead>
+                      <TableHead>Meja</TableHead>
+                      <TableHead>Metode</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Subtotal</TableHead>
+                      <TableHead className="text-right">Pajak/Svc</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.transactions.map((t) => (
+                      <TableRow
+                        key={t.id}
+                        className="cursor-pointer"
+                        onClick={() => setSelectedOrderId(t.id)}
+                      >
+                        <TableCell className="text-xs text-muted-foreground">
+                          {formatDateTime(t.paidAt)} WIB
+                        </TableCell>
+                        <TableCell className="font-extrabold">{t.orderNumber}</TableCell>
+                        <TableCell>
+                          <div className="font-semibold">{t.tableName}</div>
+                          {t.customerName && (
+                            <div className="text-xs text-muted-foreground">{t.customerName}</div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5 text-xs font-semibold">
+                            <span>{t.paymentMethodCode}</span>
+                            {t.isSimulated && (
+                              <Badge variant="outline" className="border-dashed text-[10px] text-warning">
+                                SIMULASI
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <OrderStatusBadge status={t.status} />
+                        </TableCell>
+                        <TableCell className="tabular text-right">
+                          {formatRupiah(t.subtotal)}
+                        </TableCell>
+                        <TableCell className="tabular text-right text-muted-foreground">
+                          {formatRupiah(t.taxAmount + t.serviceChargeAmount)}
+                        </TableCell>
+                        <TableCell className="tabular text-right font-extrabold">
+                          {formatRupiah(t.total)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
